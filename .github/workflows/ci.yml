@@ -1,0 +1,171 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - run: npm run lint
+
+  typecheck:
+    name: Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Run typecheck if present
+        run: npm run typecheck --if-present
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - run: npm run build
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Run tests if present
+        run: |
+          if npm run | grep -qE '^\s*test\s'; then
+            npm test -- --ci --passWithNoTests
+          else
+            echo "No test script configured, skipping."
+          fi
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          if-no-files-found: ignore
+
+  security:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Check for known vulnerabilities (production deps only)
+        run: npm audit --omit=dev --audit-level=critical || true
+
+      - name: Run ESLint security rules if present
+        run: npm run lint:security --if-present
+
+  secrets-scan:
+    name: Secrets Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets in code
+        run: |
+          echo "Scanning for potential secrets..."
+          PATTERNS='(password|secret|api_key|apikey|token|private_key|credentials)\s*[:=]\s*["\x27][^\s"'"'"']{8,}'
+          if grep -rEi "$PATTERNS" \
+            --include='*.ts' \
+            --include='*.tsx' \
+            --include='*.js' \
+            --include='*.jsx' \
+            --include='*.json' \
+            --exclude-dir=node_modules \
+            --exclude-dir=.git \
+            --exclude='package-lock.json' \
+            --exclude='package.json' . ; then
+            echo "::error::Potential secrets found in source code!"
+            exit 1
+          fi
+          echo "No secrets detected."
+
+      - name: Check .env files not committed
+        run: |
+          if git ls-files --cached | grep -E '^\.env$|^\.env\.local$|^\.env\.production$'; then
+            echo "::error::.env file is tracked by git!"
+            exit 1
+          fi
+          echo "No .env files tracked."

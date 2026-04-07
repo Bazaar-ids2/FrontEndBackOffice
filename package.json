@@ -7,6 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "lint:security": "eslint . --max-warnings=0 --rule \"no-eval:error\" --rule \"no-implied-eval:error\" --rule \"no-new-func:error\" --rule \"no-script-url:error\"",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "test": "vitest --run --passWithNoTests --environment jsdom",
+    "test:watch": "vitest --environment jsdom",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -22,6 +26,9 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
+    "jsdom": "^27.0.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
     "vite": "^8.0.4"
   }
 }
