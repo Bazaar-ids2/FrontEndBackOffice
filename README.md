@@ -114,11 +114,20 @@ En produccion:
 - Se optimizan bundles y recursos estaticos
 - El resultado final se puede publicar en cualquier hosting estatico
 
-## Deploy (resumen)
+## Deploy en Cloudflare Pages
 
-Pasos generales:
+Este frontend se despliega en Cloudflare Pages.
 
-1. Ejecutar npm run build
-2. Publicar el contenido de dist en tu plataforma (por ejemplo Vercel, Netlify, Nginx, S3, etc.)
+Configuracion principal:
+
+- Production branch: main
+- Framework preset: React (Vite)
+- Build command: npm run build
+- Build output directory: dist
+
+Con esta configuracion, cada merge a main dispara un build y deploy automatico de produccion.
+
+Si el frontend consume APIs externas, configurar variables de entorno en Cloudflare Pages
+(por ejemplo VITE_API_BASE_URL) y volver a desplegar para aplicar cambios.
 
 Si tu hosting necesita configuracion de rutas SPA, habilita fallback a index.html.
