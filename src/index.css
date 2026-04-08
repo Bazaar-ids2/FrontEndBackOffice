@@ -1,111 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    margin: 0;
+    font-family: "Inter", Helvetica, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    @apply appearance-none bg-transparent border-0 outline-none;
+  }
+}
+
+@layer components {
+  .all-\[unset\] {
+    all: unset;
+  }
+}
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --HTML-to-figma-drop-shadow0: 0px 2px 12px 0px rgba(194, 65, 12, 0.1);
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --HTML-to-figma-inter-11-regular-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-11-regular-font-size: 11px;
+  --HTML-to-figma-inter-11-regular-font-style: normal;
+  --HTML-to-figma-inter-11-regular-font-weight: 400;
+  --HTML-to-figma-inter-11-regular-letter-spacing: 0px;
+  --HTML-to-figma-inter-11-regular-line-height: normal;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --HTML-to-figma-inter-11-regular-strikethrough-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-11-regular-strikethrough-font-size: 11px;
+  --HTML-to-figma-inter-11-regular-strikethrough-font-style: normal;
+  --HTML-to-figma-inter-11-regular-strikethrough-font-weight: 400;
+  --HTML-to-figma-inter-11-regular-strikethrough-letter-spacing: 0px;
+  --HTML-to-figma-inter-11-regular-strikethrough-line-height: normal;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
+  --HTML-to-figma-inter-11-semi-bold-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-11-semi-bold-font-size: 11px;
+  --HTML-to-figma-inter-11-semi-bold-font-style: normal;
+  --HTML-to-figma-inter-11-semi-bold-font-weight: 600;
+  --HTML-to-figma-inter-11-semi-bold-letter-spacing: 0px;
+  --HTML-to-figma-inter-11-semi-bold-line-height: normal;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+  --HTML-to-figma-inter-12-medium-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-12-medium-font-size: 12px;
+  --HTML-to-figma-inter-12-medium-font-style: normal;
+  --HTML-to-figma-inter-12-medium-font-weight: 500;
+  --HTML-to-figma-inter-12-medium-letter-spacing: 0px;
+  --HTML-to-figma-inter-12-medium-line-height: 15.6px;
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
+  --HTML-to-figma-inter-12-regular-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-12-regular-font-size: 12px;
+  --HTML-to-figma-inter-12-regular-font-style: normal;
+  --HTML-to-figma-inter-12-regular-font-weight: 400;
+  --HTML-to-figma-inter-12-regular-letter-spacing: 0px;
+  --HTML-to-figma-inter-12-regular-line-height: 18px;
 
-body {
-  margin: 0;
-}
+  --HTML-to-figma-inter-13-medium-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-13-medium-font-size: 13px;
+  --HTML-to-figma-inter-13-medium-font-style: normal;
+  --HTML-to-figma-inter-13-medium-font-weight: 500;
+  --HTML-to-figma-inter-13-medium-letter-spacing: 0px;
+  --HTML-to-figma-inter-13-medium-line-height: normal;
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
+  --HTML-to-figma-inter-13-regular-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-13-regular-font-size: 13px;
+  --HTML-to-figma-inter-13-regular-font-style: normal;
+  --HTML-to-figma-inter-13-regular-font-weight: 400;
+  --HTML-to-figma-inter-13-regular-letter-spacing: 0px;
+  --HTML-to-figma-inter-13-regular-line-height: 16.9px;
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
+  --HTML-to-figma-inter-15-bold-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-15-bold-font-size: 15px;
+  --HTML-to-figma-inter-15-bold-font-style: normal;
+  --HTML-to-figma-inter-15-bold-font-weight: 700;
+  --HTML-to-figma-inter-15-bold-letter-spacing: 0px;
+  --HTML-to-figma-inter-15-bold-line-height: normal;
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
+  --HTML-to-figma-inter-16-regular-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-16-regular-font-size: 16px;
+  --HTML-to-figma-inter-16-regular-font-style: normal;
+  --HTML-to-figma-inter-16-regular-font-weight: 400;
+  --HTML-to-figma-inter-16-regular-letter-spacing: 0px;
+  --HTML-to-figma-inter-16-regular-line-height: 22.4px;
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
+  --HTML-to-figma-inter-22-extra-bold-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-22-extra-bold-font-size: 22px;
+  --HTML-to-figma-inter-22-extra-bold-font-style: normal;
+  --HTML-to-figma-inter-22-extra-bold-font-weight: 800;
+  --HTML-to-figma-inter-22-extra-bold-letter-spacing: -0.5px;
+  --HTML-to-figma-inter-22-extra-bold-line-height: normal;
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+  --HTML-to-figma-inter-28-semi-bold-font-family: "Inter", Helvetica;
+  --HTML-to-figma-inter-28-semi-bold-font-size: 28px;
+  --HTML-to-figma-inter-28-semi-bold-font-style: normal;
+  --HTML-to-figma-inter-28-semi-bold-font-weight: 600;
+  --HTML-to-figma-inter-28-semi-bold-letter-spacing: 0px;
+  --HTML-to-figma-inter-28-semi-bold-line-height: 30.8px;
+
+  --inter-bold-font-family: "Inter", Helvetica;
+  --inter-bold-font-size: 35.8px;
+  --inter-bold-font-style: normal;
+  --inter-bold-font-weight: 700;
+  --inter-bold-letter-spacing: -1px;
+  --inter-bold-line-height: normal;
+
+  --inter-bold-upper-font-family: "Inter", Helvetica;
+  --inter-bold-upper-font-size: 11px;
+  --inter-bold-upper-font-style: normal;
+  --inter-bold-upper-font-weight: 700;
+  --inter-bold-upper-letter-spacing: 0.6px;
+  --inter-bold-upper-line-height: normal;
+
+  --inter-regular-font-family: "Inter", Helvetica;
+  --inter-regular-font-size: 17px;
+  --inter-regular-font-style: normal;
+  --inter-regular-font-weight: 400;
+  --inter-regular-letter-spacing: 0px;
+  --inter-regular-line-height: normal;
 }
