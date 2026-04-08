@@ -1,5 +1,3 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
-
 export interface LoginCredentials {
   email: string;
   password: string;
@@ -10,18 +8,17 @@ export interface AuthResponse {
 }
 
 export async function loginAdmin(credentials: LoginCredentials): Promise<AuthResponse> {
-  const res = await fetch(`${API_BASE}/admin/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(credentials),
-  });
+  const email = credentials.email.trim();
+  const password = credentials.password.trim();
 
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error((data as { message?: string }).message ?? "Credenciales inválidas");
+  if (!email || !password) {
+    throw new Error("Completá todos los campos");
   }
 
-  return res.json() as Promise<AuthResponse>;
+  // Mock de autenticación: permite ingresar con cualquier email/contraseña.
+  return {
+    token: `mock-admin-token-${Date.now()}`,
+  };
 }
 
 export function getToken(): string | null {
