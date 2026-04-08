@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 import {
   getProducts,
@@ -154,11 +155,14 @@ export const ProductosBackoffice = (): JSX.Element => {
                   key={row.id}
                   className="flex items-start relative self-stretch w-full flex-[0_0_auto] bg-white"
                 >
-                  {/* Nombre — link-styled */}
+                  {/* Nombre — navega al detalle */}
                   <Cell>
-                    <span className="text-[#0800ff] underline cursor-pointer hover:opacity-75 transition-opacity">
+                    <Link
+                      to={`/products/${row.id}`}
+                      className="text-[#0800ff] underline hover:opacity-75 transition-opacity"
+                    >
                       {row.nombre}
-                    </span>
+                    </Link>
                   </Cell>
                   <Cell>{row.vendedor}</Cell>
                   <Cell>{row.precio}</Cell>

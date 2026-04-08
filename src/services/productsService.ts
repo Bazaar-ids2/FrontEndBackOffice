@@ -42,6 +42,31 @@ export async function getProducts(params: {
   return res.json() as Promise<GetProductsResponse>;
 }
 
+export interface StatusHistoryEntry {
+  label: string;
+  fecha: string;
+  bold?: boolean;
+  orange?: boolean;
+}
+
+export interface ProductDetail extends Product {
+  stock: number;
+  vendedorNombre: string;
+  vendedorAvatar?: string;
+  descripcion: string;
+  categoria: string;
+  imagenes: string[];
+  historialEstados: StatusHistoryEntry[];
+}
+
+export async function getProductById(productId: string): Promise<ProductDetail> {
+  const res = await fetch(`${API_BASE}/admin/products/${productId}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Error al obtener producto");
+  return res.json() as Promise<ProductDetail>;
+}
+
 export async function disableProduct(productId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/admin/products/${productId}/disable`, {
     method: "POST",
