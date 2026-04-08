@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import bazaarLogo from "@/assets/images/bazaar-logo-2.png";
+import bazaarLogo from "@/assets/bazaar_logo.png";
 
 const NAV_ITEMS = [
   { label: "Usuarios", path: "/users" },
@@ -38,12 +38,12 @@ export const Header = ({ showNav = false }: HeaderProps): JSX.Element => {
       </header>
 
       <img
-        className="absolute top-2.5 left-[18px] w-[68px] h-20 object-contain"
+        className="absolute top-2.5 left-[23px] w-[68px] h-20 object-contain"
         alt="Bazaar logo"
         src={bazaarLogo}
       />
 
-      <div className="absolute top-7 left-[11%] font-extrabold text-white text-4xl leading-normal">
+      <div className="absolute top-4 left-[7%] font-extrabold text-white text-5xl leading-normal">
         BACKOFFICE
       </div>
     </div>
