@@ -1,11 +1,17 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LoginBackoffice } from "@/pages/auth/LoginBackoffice";
+import { UsuariosBackoffice } from "@/pages/users/UsuariosBackoffice";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginBackoffice />} />
+        <Route path="/users" element={<UsuariosBackoffice />} />
+        {/* Placeholder routes — se completan a medida que llegan las vistas */}
+        <Route path="/products" element={<Navigate to="/users" replace />} />
+        <Route path="/orders" element={<Navigate to="/users" replace />} />
+        <Route path="/metrics" element={<Navigate to="/users" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>

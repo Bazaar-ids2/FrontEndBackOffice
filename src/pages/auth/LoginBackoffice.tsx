@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import bazaarLogo from "@/assets/images/bazaar-logo-2.png";
+import { Header } from "@/components/layout/Header";
 import { loginAdmin, saveToken } from "@/services/authService";
 
 export const LoginBackoffice = (): JSX.Element => {
@@ -23,7 +23,7 @@ export const LoginBackoffice = (): JSX.Element => {
     try {
       const { token } = await loginAdmin({ email, password });
       saveToken(token);
-      navigate("/dashboard");
+      navigate("/users");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al iniciar sesión");
     } finally {
@@ -32,25 +32,11 @@ export const LoginBackoffice = (): JSX.Element => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen items-start relative bg-white">
-      {/* Header */}
-      <div className="h-[99px] relative self-stretch w-full">
-        <header className="flex w-full items-center p-8 absolute top-0 left-0 bg-orange-700 border-b border-[#d9d9d9]" />
+    <div className="flex flex-col min-h-screen bg-white">
+      <Header />
 
-        <img
-          className="absolute top-2.5 left-[18px] w-[68px] h-20 object-contain"
-          alt="Bazaar logo"
-          src={bazaarLogo}
-        />
-
-        <div className="absolute top-7 left-[11%] font-extrabold text-white text-4xl leading-normal">
-          BACKOFFICE
-        </div>
-      </div>
-
-      {/* Main */}
-      <div className="flex-1 bg-amber-100 relative self-stretch w-full flex items-center justify-center">
-        <div className="w-full max-w-[544px] flex flex-col items-center">
+      <div className="flex-1 bg-amber-100 flex items-center justify-center">
+        <div className="w-full max-w-[544px] flex flex-col items-center px-4">
           <h1 className="font-extrabold text-black text-4xl mb-10 text-center">
             Backoffice - Ingreso
           </h1>

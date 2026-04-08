@@ -29,6 +29,7 @@ module.exports = {
         "inter-bold": "var(--inter-bold-font-family)",
         "inter-bold-upper": "var(--inter-bold-upper-font-family)",
         "inter-regular": "var(--inter-regular-font-family)",
+        "single-line-body-base": "var(--single-line-body-base-font-family)",
       },
       boxShadow: {
         "HTML-to-figma-drop-shadow0": "var(--HTML-to-figma-drop-shadow0)",
