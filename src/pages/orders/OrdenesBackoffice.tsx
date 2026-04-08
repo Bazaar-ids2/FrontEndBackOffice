@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 
 // APIs deshabilitadas temporalmente porque no existen en este entorno.
@@ -77,6 +78,7 @@ const ESTIMATED_TABLE_HEADER_HEIGHT = 60;
 const ESTIMATED_ROW_HEIGHT = 42;
 const TABLE_TO_PAGINATION_GAP = 16;
 const BOTTOM_PADDING = 8;
+const MOCK_ORDER_DETAIL_ID = "SAK-3251";
 
 const IMAGE_BASE_ORDERS: Order[] = [
   {
@@ -133,6 +135,7 @@ function buildPages(current: number, total: number): (number | "...")[] {
 }
 
 export const OrdenesBackoffice = () => {
+  const navigate = useNavigate();
   const [rowsPerPage, setRowsPerPage] = useState(MIN_ROWS_PER_PAGE);
   const [filterEstado, setFilterEstado] = useState("");
   const [searchId, setSearchId] = useState("");
@@ -208,8 +211,12 @@ export const OrdenesBackoffice = () => {
   };
 
   const handleVerDetalle = () => {
-    // La vista de detalle aún no existe, por ahora no navega.
-    return;
+    if (!searchId.trim()) return;
+    navigate(`/orders/${MOCK_ORDER_DETAIL_ID}`);
+  };
+
+  const handleOpenMockDetail = () => {
+    navigate(`/orders/${MOCK_ORDER_DETAIL_ID}`);
   };
 
   const filteredOrders = useMemo(() => {
@@ -280,6 +287,7 @@ export const OrdenesBackoffice = () => {
                     type="text"
                     value={searchId}
                     onChange={(e) => setSearchId(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleVerDetalle()}
                     placeholder="Ingresar ID"
                     className="relative flex items-center w-full font-normal text-[#49454f] text-[13px] tracking-[0] leading-[normal] bg-transparent border-none outline-none placeholder-[#49454f]"
                   />
@@ -290,8 +298,7 @@ export const OrdenesBackoffice = () => {
             <button
               onClick={handleVerDetalle}
               disabled={!searchId.trim()}
-              className="h-8 px-7 flex items-center justify-center bg-[#c2410c61] rounded-md cursor-not-allowed transition-colors disabled:opacity-60"
-              title="Detalle de orden próximamente"
+              className="h-8 px-7 flex items-center justify-center bg-[#c2410c] rounded-md opacity-100 transition-colors hover:bg-[#9a3412] disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span className="font-bold text-white text-xs tracking-[0] leading-[normal]">
                 Ver detalle
@@ -325,9 +332,13 @@ export const OrdenesBackoffice = () => {
                     className="self-stretch w-full bg-white flex items-start"
                   >
                     <Cell>
-                      <span className="text-[#0800ff] underline cursor-default">
+                      <button
+                        type="button"
+                        onClick={handleOpenMockDetail}
+                        className="text-[#0800ff] underline hover:opacity-75 transition-opacity"
+                      >
                         {row.id}
-                      </span>
+                      </button>
                     </Cell>
                     <Cell>{row.comprador}</Cell>
                     <Cell>{row.fecha}</Cell>
