@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
+import { MOCK_PRODUCT_ID } from "@/pages/products/DetalleProducto";
 
 // APIs deshabilitadas temporalmente porque no existen en este entorno.
 // import {
@@ -259,7 +260,7 @@ export const ProductosBackoffice = () => {
                 >
                   <Cell>
                     <Link
-                      to={`/products/${row.id}`}
+                      to={`/products/${MOCK_PRODUCT_ID}`}
                       className="text-[#0800ff] underline hover:opacity-75 transition-opacity"
                     >
                       {row.nombre}
