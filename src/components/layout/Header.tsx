@@ -12,7 +12,7 @@ interface HeaderProps {
   showNav?: boolean;
 }
 
-export const Header = ({ showNav = false }: HeaderProps): JSX.Element => {
+export const Header = ({ showNav = false }: HeaderProps) => {
   return (
     <div className="h-[99px] relative self-stretch w-full flex-shrink-0">
       <header className="flex w-full h-full items-center justify-end px-8 absolute top-0 left-0 bg-orange-700 border-b border-[#d9d9d9]">
