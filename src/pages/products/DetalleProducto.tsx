@@ -221,7 +221,7 @@ export const DetalleProducto = () => {
                 </div>
 
                 {/* Info section (vendor, description, category) */}
-                <section className="rounded-2xl border border-[#ddd1b0] bg-[#f7efcf] p-6 md:p-8 lg:p-10">
+                <section className="rounded-2xl border border-[#ddd1b0] bg-white p-6 md:p-8 lg:p-10">
                   <div className="pb-6 border-b border-[#d9d9d9]">
                     <h2 className="font-semibold text-stone-900 text-[30px] md:text-[34px] leading-tight mb-4">
                       Vendedor
@@ -263,7 +263,7 @@ export const DetalleProducto = () => {
               </div>
 
               <aside className="flex flex-col gap-6 md:gap-8">
-                <section className="rounded-2xl border border-[#ddd1b0] bg-[#f7efcf] p-7 md:p-10 lg:p-12 min-h-[320px]">
+                <section className="rounded-2xl border border-[#ddd1b0] bg-white p-7 md:p-10 lg:p-12 min-h-[320px]">
                   <p className="font-semibold text-[#1e1e1e] text-[29px] md:text-[34px] leading-tight mb-6 md:mb-7 max-w-[24ch]">
                     {product.nombre}
                   </p>
@@ -277,7 +277,7 @@ export const DetalleProducto = () => {
                   </div>
                 </section>
 
-                <section className="rounded-2xl border border-[#ddd1b0] bg-[#f7efcf] p-6 md:p-8 lg:p-10">
+                <section className="rounded-2xl border border-[#ddd1b0] bg-white p-6 md:p-8 lg:p-10">
                   <div className="font-semibold text-stone-900 text-[30px] md:text-[34px] leading-tight mb-5 md:mb-7">
                     Historial de estados
                   </div>
