@@ -277,10 +277,17 @@ export const DetalleOrden = () => {
                       const circleColor =
                         !isPending && step.status === "en_preparacion"
                           ? "#2e7820"
+                          : !isPending && step.status === "enviada"
+                            ? "#F59E0B"
                           : isPending
                             ? "#d6d3d1"
                             : stepColor;
-                      const connectorColor = idx < activeIndex ? "#2e7820" : "#d6d3d1";
+                      const connectorColor =
+                        idx === activeIndex - 1
+                          ? "#F59E0B"
+                          : idx < activeIndex - 1
+                            ? "#2e7820"
+                            : "#d6d3d1";
 
                       return (
                         <div key={`${step.label}-${idx}`} className="relative">
@@ -295,7 +302,10 @@ export const DetalleOrden = () => {
                             className="absolute -left-12 top-0 w-9 h-9 rounded-full border flex items-center justify-center"
                             style={{
                               backgroundColor: circleColor,
-                              borderColor: circleColor,
+                              borderColor:
+                                !isPending && step.status === "enviada"
+                                  ? "#C2410C"
+                                  : circleColor,
                             }}
                           >
                             {!isPending && <Icon status={step.status} />}
