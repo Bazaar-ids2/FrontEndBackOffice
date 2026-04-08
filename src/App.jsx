@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LoginBackoffice } from "@/pages/auth/LoginBackoffice";
 import { UsuariosBackoffice } from "@/pages/users/UsuariosBackoffice";
+import { ProductosBackoffice } from "@/pages/products/ProductosBackoffice";
 
 function App() {
   return (
@@ -8,8 +9,8 @@ function App() {
       <Routes>
         <Route path="/login" element={<LoginBackoffice />} />
         <Route path="/users" element={<UsuariosBackoffice />} />
+        <Route path="/products" element={<ProductosBackoffice />} />
         {/* Placeholder routes — se completan a medida que llegan las vistas */}
-        <Route path="/products" element={<Navigate to="/users" replace />} />
         <Route path="/orders" element={<Navigate to="/users" replace />} />
         <Route path="/metrics" element={<Navigate to="/users" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
