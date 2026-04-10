@@ -7,15 +7,12 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
-import { MOCK_PRODUCT_ID } from "@/pages/products/DetalleProducto";
-
-// APIs deshabilitadas temporalmente porque no existen en este entorno.
-// import {
-//   getProducts,
-//   disableProduct,
-//   enableProduct,
-// } from "@/services/productsService";
-// import type { Product } from "@/services/productsService";
+import {
+  getProducts,
+  disableProduct,
+  enableProduct,
+} from "@/services/productsService";
+import type { Product } from "@/services/productsService";
 
 const ArrowLeft = ({ className }: { className?: string }) => (
   <svg
@@ -59,61 +56,6 @@ const ESTIMATED_ROW_HEIGHT = 42;
 const TABLE_TO_PAGINATION_GAP = 16;
 const BOTTOM_PADDING = 8;
 
-type ProductStatus = "Activo" | "Sin stock" | "Deshabilitado";
-
-type Product = {
-  id: string;
-  nombre: string;
-  vendedor: string;
-  precio: string;
-  estado: ProductStatus;
-};
-
-const IMAGE_BASE_PRODUCTS: Product[] = [
-  {
-    id: "1",
-    nombre: "Microondas",
-    vendedor: "sergiolopez@hotmail.com",
-    precio: "$204.999",
-    estado: "Activo",
-  },
-  {
-    id: "2",
-    nombre: "Samsung A57 128 MB",
-    vendedor: "martina123@gmail.com",
-    precio: "$99.9999,02",
-    estado: "Sin stock",
-  },
-  {
-    id: "3",
-    nombre: "Mochila Deportiva",
-    vendedor: "samsonite@gmail.com",
-    precio: "$84.999",
-    estado: "Deshabilitado",
-  },
-];
-
-const TOTAL_MOCK_PRODUCTS = 952;
-
-const MOCK_PRODUCTS: Product[] = [
-  ...IMAGE_BASE_PRODUCTS,
-  ...Array.from(
-    { length: TOTAL_MOCK_PRODUCTS - IMAGE_BASE_PRODUCTS.length },
-    (_, idx) => {
-      const index = idx + 4;
-      const estado: ProductStatus =
-        idx % 3 === 0 ? "Activo" : idx % 3 === 1 ? "Sin stock" : "Deshabilitado";
-      return {
-        id: String(index),
-        nombre: `Producto ${index}`,
-        vendedor: `vendedor${index}@gmail.com`,
-        precio: `$${(index * 1379).toLocaleString("es-AR")}`,
-        estado,
-      };
-    },
-  ),
-];
-
 function buildPages(current: number, total: number): (number | "...")[] {
   if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
   if (current <= 3) return [1, 2, 3, "...", total - 1, total];
@@ -128,24 +70,51 @@ function getAction(estado: Product["estado"]): "Deshabilitar" | "Habilitar" {
 export const ProductosBackoffice = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(MIN_ROWS_PER_PAGE);
-  const [products, setProducts] = useState<Product[]>(MOCK_PRODUCTS);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isToggling, setIsToggling] = useState(false);
   const [pendingActionProduct, setPendingActionProduct] =
     useState<Product | null>(null);
   const tableWrapperRef = useRef<HTMLDivElement | null>(null);
   const paginationRef = useRef<HTMLDivElement | null>(null);
   const sampleRowRef = useRef<HTMLDivElement | null>(null);
 
-  /*
-  Código de API comentado por backend inexistente:
   useEffect(() => {
-    getProducts({ page: currentPage, limit: ROWS_PER_PAGE });
-  }, [currentPage]);
+    let cancelled = false;
 
-  const handleToggle = async (product: Product) => {
-    if (getAction(product.estado) === "Deshabilitar") await disableProduct(product.id);
-    else await enableProduct(product.id);
-  };
-  */
+    async function loadProducts() {
+      try {
+        setLoading(true);
+        setError("");
+        const response = await getProducts();
+
+        if (!cancelled) {
+          setProducts(response.products);
+          setCurrentPage(1);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setProducts([]);
+          const message =
+            err instanceof Error
+              ? err.message
+              : "No se pudieron cargar los productos";
+          setError(message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const updateRowsPerPage = () => {
@@ -205,22 +174,42 @@ export const ProductosBackoffice = () => {
     setPendingActionProduct(null);
   };
 
-  const confirmToggleStatus = () => {
+  const confirmToggleStatus = async () => {
     if (!pendingActionProduct) return;
 
-    setProducts((prevProducts) =>
-      prevProducts.map((product) => {
-        if (product.id !== pendingActionProduct.id) return product;
+    setIsToggling(true);
+    setError("");
 
-        return {
-          ...product,
-          estado:
-            product.estado === "Deshabilitado" ? "Activo" : "Deshabilitado",
-        };
-      }),
-    );
+    try {
+      let nextEstado: Product["estado"];
 
-    closeConfirmModal();
+      if (getAction(pendingActionProduct.estado) === "Deshabilitar") {
+        nextEstado = await disableProduct(pendingActionProduct.id);
+      } else {
+        nextEstado = await enableProduct(pendingActionProduct.id);
+      }
+
+      setProducts((prevProducts) =>
+        prevProducts.map((product) => {
+          if (product.id !== pendingActionProduct.id) return product;
+
+          return {
+            ...product,
+            estado: nextEstado,
+          };
+        }),
+      );
+
+      closeConfirmModal();
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "No se pudo cambiar el estado del producto";
+      setError(message);
+    } finally {
+      setIsToggling(false);
+    }
   };
 
   const rows = Array.from(
@@ -235,6 +224,18 @@ export const ProductosBackoffice = () => {
       <Header showNav />
 
       <div className="flex-1 bg-amber-100 w-full px-1 md:px-0 pb-4">
+        {loading && (
+          <div className="w-full py-3 text-center text-stone-700 text-base">
+            Cargando productos...
+          </div>
+        )}
+
+        {error && (
+          <div className="w-full py-3 text-center text-red-700 text-base">
+            {error}
+          </div>
+        )}
+
         <div className="w-full" ref={tableWrapperRef}>
           <div className="flex flex-col items-start w-full bg-[#363636] rounded overflow-hidden border border-solid border-[#5b5b5b]">
             <div className="flex items-start self-stretch w-full">
@@ -260,7 +261,7 @@ export const ProductosBackoffice = () => {
                 >
                   <Cell>
                     <Link
-                      to={`/products/${MOCK_PRODUCT_ID}`}
+                      to={`/products/${row.id}`}
                       className="text-[#0800ff] underline hover:opacity-75 transition-opacity"
                     >
                       {row.nombre}
@@ -273,6 +274,7 @@ export const ProductosBackoffice = () => {
                     <div className="flex items-start px-3 py-2.5 self-stretch w-full">
                       <button
                         onClick={() => openConfirmModal(row)}
+                        disabled={isToggling}
                         className="text-orange-900 text-[22px] text-center leading-[16.9px] underline flex-1 font-normal tracking-[0] cursor-pointer"
                       >
                         {getAction(row.estado)}
@@ -350,6 +352,7 @@ export const ProductosBackoffice = () => {
               <div className="flex gap-2.5 mt-4">
                 <button
                   onClick={closeConfirmModal}
+                  disabled={isToggling}
                   className="flex-1 h-[46px] rounded-[10px] border border-[#c2410c] bg-[#f5ebc1] flex items-center justify-center"
                 >
                   <span className="text-stone-900 text-sm font-medium">
@@ -358,11 +361,12 @@ export const ProductosBackoffice = () => {
                 </button>
 
                 <button
-                  onClick={confirmToggleStatus}
+                  onClick={() => void confirmToggleStatus()}
+                  disabled={isToggling}
                   className="flex-1 h-[46px] rounded-[10px] bg-[#c2410c] flex items-center justify-center"
                 >
                   <span className="text-white text-sm font-bold">
-                    Sí, confirmar
+                    {isToggling ? "Confirmando..." : "Sí, confirmar"}
                   </span>
                 </button>
               </div>
