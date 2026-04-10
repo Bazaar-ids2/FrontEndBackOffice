@@ -56,6 +56,23 @@ interface ProductApiDTO {
   views: number;
   createdAt: string;
   updatedAt: string;
+  category?: {
+    id?: number;
+    title?: string;
+  };
+  categoryTitle?: string;
+}
+
+interface CategoryApiDTO {
+  id?: number;
+  categoryId?: number;
+  title?: string;
+}
+
+interface CategoriesApiResponse {
+  categories?: CategoryApiDTO[];
+  items?: CategoryApiDTO[];
+  content?: CategoryApiDTO[];
 }
 
 type ProductStateChangeResponse = {
@@ -91,6 +108,50 @@ function mapApiProductToUi(product: ProductApiDTO): Product {
     precio: formatPrice(product.price),
     estado: mapApiStateToUi(product.state),
   };
+}
+
+function mapProductImageToUrl(image: string): string {
+  if (/^https?:\/\//i.test(image)) return image;
+  return `${API_BASE}/products/images/${encodeURIComponent(image)}`;
+}
+
+function resolveCategoryTitleFromProduct(product: ProductApiDTO): string | null {
+  const categoryTitle =
+    product.category?.title?.trim() ?? product.categoryTitle?.trim();
+
+  if (categoryTitle) return categoryTitle;
+  return null;
+}
+
+async function fetchCategoryTitleById(categoryId: number): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE}/category`);
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as CategoryApiDTO[] | CategoriesApiResponse;
+    const categories = Array.isArray(data)
+      ? data
+      : data.categories ?? data.items ?? data.content ?? [];
+
+    const category = categories.find((item) => {
+      const id = item.id ?? item.categoryId;
+      return id !== undefined && String(id) === String(categoryId);
+    });
+
+    return category?.title?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveCategoryTitle(product: ProductApiDTO): Promise<string> {
+  const fromProduct = resolveCategoryTitleFromProduct(product);
+  if (fromProduct) return fromProduct;
+
+  const fromCategoryEndpoint = await fetchCategoryTitleById(product.categoryId);
+  if (fromCategoryEndpoint) return fromCategoryEndpoint;
+
+  return `Categoria #${product.categoryId}`;
 }
 
 export async function getProducts(): Promise<GetProductsResponse> {
@@ -169,14 +230,15 @@ export async function getProductById(productId: string): Promise<ProductDetail> 
   if (!res.ok) throw new Error("Error al obtener producto");
 
   const data = (await res.json()) as ProductApiDTO;
+  const categoria = await resolveCategoryTitle(data);
 
   return {
     ...mapApiProductToUi(data),
     stock: data.stock,
     vendedorNombre: `Vendedor #${data.sellerId}`,
     descripcion: data.description,
-    categoria: `Categoria #${data.categoryId}`,
-    imagenes: data.pictures,
+    categoria,
+    imagenes: data.pictures.map(mapProductImageToUrl),
     historialEstados: [],
   };
 }

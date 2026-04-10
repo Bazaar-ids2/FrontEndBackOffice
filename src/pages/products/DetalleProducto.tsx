@@ -1,68 +1,12 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
-
-// APIs deshabilitadas temporalmente porque no existen en este entorno.
-// import {
-//   getProductById,
-//   disableProduct,
-//   enableProduct,
-// } from "@/services/productsService";
-
-type ProductStatus = "Activo" | "Sin stock" | "Deshabilitado";
-
-type StatusHistoryEntry = {
-  label: string;
-  fecha: string;
-  bold?: boolean;
-  orange?: boolean;
-};
-
-type ProductDetail = {
-  id: string;
-  nombre: string;
-  vendedor: string;
-  precio: string;
-  estado: ProductStatus;
-  stock: number;
-  vendedorNombre: string;
-  vendedorAvatar?: string;
-  descripcion: string;
-  categoria: string;
-  imagenes: string[];
-  historialEstados: StatusHistoryEntry[];
-};
-
-export const MOCK_PRODUCT_ID = "mock-product";
-
-const MOCK_PRODUCT_DETAIL: ProductDetail = {
-  id: MOCK_PRODUCT_ID,
-  nombre: "Zapatillas Nike Sb Malor Te Para Hombre Marrón 201",
-  vendedor: "Nike",
-  precio: "$ 169.999",
-  estado: "Deshabilitado",
-  stock: 201,
-  vendedorNombre: "Nike",
-  vendedorAvatar: "https://placehold.co/62x62/f6f3df/1e1e1e?text=N",
-  descripcion:
-    "¡Rompe estas zapatillas! Diseñado para patinadores principiantes, los SB Malor están hechos para soportar largas horas de práctica mientras perfeccionas tus habilidades. Las capas de gamuza y lona ayudan a hacer que sean duraderos y la suela combina un patrón de espiguilla con el patrón circular de los Air Force 1 para ayudar a resaltar tanto el agarre como el movimiento.",
-  categoria: "Moda",
-  imagenes: [
-    "https://placehold.co/1024x540/f0eee2/1f2937?text=Imagen+principal",
-    "https://placehold.co/220x220/e5e7eb/111827?text=Thumbnail+1",
-    "https://placehold.co/220x220/dbeafe/1e3a8a?text=Thumbnail+2",
-  ],
-  historialEstados: [
-    { label: "Activo", fecha: "12/03 08:51" },
-    { label: "Sin Stock", fecha: "12/03 09:00" },
-    { label: "Activo", fecha: "12/03 14:30" },
-    {
-      label: "Deshabilitado por vendedor",
-      fecha: "13/03 10:00",
-      orange: true,
-    },
-  ],
-};
+import {
+  getProductById,
+  disableProduct,
+  enableProduct,
+} from "@/services/productsService";
+import type { ProductDetail } from "@/services/productsService";
 
 const ArrowLeft = ({ className }: { className?: string }) => (
   <svg
@@ -90,58 +34,75 @@ export const DetalleProducto = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
 
   useEffect(() => {
-    setLoading(true);
-    setError("");
+    let cancelled = false;
 
-    /*
-    Código de API comentado por backend inexistente:
-    if (!id) return;
-    getProductById(id)
-      .then((data) => {
-        setProduct(data);
-        setSelectedThumb(0);
-      })
-      .catch(() => {
-        setError("Error al cargar el producto");
-      })
-      .finally(() => {
+    async function loadProduct() {
+      if (!id) {
+        setError("Producto no encontrado");
         setLoading(false);
-      });
-    */
+        return;
+      }
 
-    if (!id) {
-      setError("Producto no encontrado");
-      setLoading(false);
-      return;
+      try {
+        setLoading(true);
+        setError("");
+        const data = await getProductById(id);
+
+        if (!cancelled) {
+          setProduct(data);
+          setSelectedThumb(0);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const message =
+            err instanceof Error ? err.message : "Error al cargar el producto";
+          setError(message);
+          setProduct(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
     }
 
-    setProduct({ ...MOCK_PRODUCT_DETAIL, id: MOCK_PRODUCT_ID });
-    setSelectedThumb(0);
-    setLoading(false);
+    void loadProduct();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
-  const handleToggle = () => {
+  const handleToggle = async () => {
     if (!product) return;
 
-    /*
-    Código de API comentado por backend inexistente:
-    if (product.estado === "Deshabilitado") {
-      await enableProduct(product.id);
-      setProduct({ ...product, estado: "Activo" });
-    } else {
-      await disableProduct(product.id);
-      setProduct({ ...product, estado: "Deshabilitado" });
+    setIsToggling(true);
+    setError("");
+
+    try {
+      const nextEstado =
+        product.estado === "Deshabilitado"
+          ? await enableProduct(product.id)
+          : await disableProduct(product.id);
+
+      setProduct({
+        ...product,
+        estado: nextEstado,
+      });
+
+      setShowConfirmModal(false);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "No se pudo cambiar el estado del producto";
+      setError(message);
+    } finally {
+      setIsToggling(false);
     }
-    */
-
-    setProduct({
-      ...product,
-      estado: product.estado === "Deshabilitado" ? "Activo" : "Deshabilitado",
-    });
-
-    setShowConfirmModal(false);
   };
 
   const isEnabled = product ? product.estado !== "Deshabilitado" : false;
@@ -303,6 +264,7 @@ export const DetalleProducto = () => {
 
                   {/* Enable / Disable button */}
                   <button
+                    disabled={isToggling}
                     onClick={() => setShowConfirmModal(true)}
                     className="all-[unset] box-border w-full h-14 md:h-16 flex items-center justify-center bg-orange-700 rounded-xl cursor-pointer hover:bg-orange-800 transition-colors"
                   >
@@ -330,6 +292,7 @@ export const DetalleProducto = () => {
 
                   <div className="flex gap-2.5 mt-4">
                     <button
+                      disabled={isToggling}
                       onClick={() => setShowConfirmModal(false)}
                       className="flex-1 h-[46px] rounded-[10px] border border-[#c2410c] bg-[#f5ebc1] flex items-center justify-center"
                     >
@@ -339,11 +302,12 @@ export const DetalleProducto = () => {
                     </button>
 
                     <button
-                      onClick={handleToggle}
+                      disabled={isToggling}
+                      onClick={() => void handleToggle()}
                       className="flex-1 h-[46px] rounded-[10px] bg-[#c2410c] flex items-center justify-center"
                     >
                       <span className="text-white text-sm font-bold">
-                        Sí, confirmar
+                        {isToggling ? "Confirmando..." : "Sí, confirmar"}
                       </span>
                     </button>
                   </div>
