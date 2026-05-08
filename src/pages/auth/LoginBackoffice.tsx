@@ -63,7 +63,7 @@ export const LoginBackoffice = () => {
         style={{ background: "#c2410c" }}
       >
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg overflow-hidden bg-amber-400 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center" style={{ background: "#f2990b" }}>
             <img src={bazaarLogo} alt="Bazaar" className="w-7 h-7 object-contain" />
           </div>
           <span className="text-white font-bold text-lg tracking-tight">bazaar</span>
@@ -89,10 +89,10 @@ export const LoginBackoffice = () => {
       {/* ── Right panel (form) ────────────────────────────────────── */}
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
         {/* Mobile logo */}
-        <div className="flex lg:hidden items-center gap-2 mb-10">
+          <div className="flex lg:hidden items-center gap-2 mb-10">
           <div
             className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center"
-            style={{ background: "#f59e0b" }}
+            style={{ background: "#f2990b" }}
           >
             <img src={bazaarLogo} alt="Bazaar" className="w-8 h-8 object-contain" />
           </div>
@@ -104,7 +104,7 @@ export const LoginBackoffice = () => {
           <div className="hidden lg:block mb-8">
             <div
               className="w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center mb-5"
-              style={{ background: "#f59e0b" }}
+              style={{ background: "#f2990b" }}
             >
               <img src={bazaarLogo} alt="Bazaar" className="w-11 h-11 object-contain" />
             </div>

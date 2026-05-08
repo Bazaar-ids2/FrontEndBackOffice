@@ -37,7 +37,7 @@ export const Header = ({ showNav = false }: HeaderProps) => {
       <div className="flex items-center gap-3 flex-shrink-0">
         <div
           className="w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center flex-shrink-0"
-          style={{ background: "#f59e0b" }}
+          style={{ background: "#f2990b" }}
         >
           <img src={bazaarLogo} alt="Bazaar" className="w-7 h-7 object-contain" />
         </div>
@@ -77,7 +77,7 @@ export const Header = ({ showNav = false }: HeaderProps) => {
             <div className="hidden sm:flex items-center gap-2 bg-orange-700 rounded-lg px-3 py-1.5">
               <div
                 className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-orange-900"
-                style={{ background: "#f59e0b" }}
+                style={{ background: "#f2990b" }}
               >
                 A
               </div>
