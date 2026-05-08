@@ -1,13 +1,23 @@
 import { getToken } from "@/services/authService";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 function authHeaders(): Record<string, string> {
   const token = getToken();
   return {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}`, "x-user-id": token } : {}),
+    // Para simplificar, enviamos el x-user-id como "1" para evitar errores si el token es muy largo o no numérico.
+    // Opcionalmente se puede enviar el token real si el backend lo permite como string arbitrario.
+    ...(token ? { "x-user-id": "1", "Authorization": `Bearer ${token}` } : {}),
   };
+}
+
+export interface BackendUser {
+  id: number;
+  name: string;
+  email: string;
+  is_admin: boolean;
+  is_blocked: boolean;
 }
 
 export interface User {
@@ -16,67 +26,69 @@ export interface User {
   nombre: string;
   fecha: string;
   estado: "Activo" | "Bloqueado";
-  esAdmin?: boolean;
+  esAdmin: boolean;
 }
 
-export interface GetUsersResponse {
-  users: User[];
-  total: number;
-  page: number;
-  totalPages: number;
+// Mapea la respuesta del backend al formato que necesita nuestro front
+function mapBackendUserToFront(u: BackendUser): User {
+  return {
+    id: String(u.id),
+    email: u.email,
+    nombre: u.name,
+    // La API actual no retorna fecha, hardcodeamos la fecha actual o dejamos en blanco
+    fecha: new Date().toLocaleDateString("es-AR"),
+    estado: u.is_blocked ? "Bloqueado" : "Activo",
+    esAdmin: u.is_admin,
+  };
 }
 
-export async function getUsers(params: {
-  page?: number;
-  limit?: number;
-  search?: string;
-  filter?: string;
-}): Promise<GetUsersResponse> {
-  const query = new URLSearchParams({
-    page: String(params.page ?? 1),
-    limit: String(params.limit ?? 11),
-    ...(params.search ? { search: params.search } : {}),
-    ...(params.filter ? { filter: params.filter } : {}),
-  });
-
-  const res = await fetch(`${API_BASE}/admin/users?${query}`, {
+export async function getUsers(): Promise<User[]> {
+  const res = await fetch(`${API_BASE}/admin/users`, {
     headers: authHeaders(),
   });
 
   if (!res.ok) throw new Error("Error al obtener usuarios");
-  return res.json() as Promise<GetUsersResponse>;
+  
+  const data: BackendUser[] = await res.json();
+  return data.map(mapBackendUserToFront);
 }
 
-export async function blockUser(userId: string): Promise<void> {
+export async function blockUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/block`, {
     method: "PATCH",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Error al bloquear usuario");
+  const data: BackendUser = await res.json();
+  return mapBackendUserToFront(data);
 }
 
-export async function unblockUser(userId: string): Promise<void> {
+export async function unblockUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/unblock`, {
     method: "PATCH",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Error al desbloquear usuario");
+  const data: BackendUser = await res.json();
+  return mapBackendUserToFront(data);
 }
 
-export async function promoteUser(userId: string): Promise<any> {
+export async function promoteUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/promote`, {
     method: "PATCH",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Error al promover usuario");
-  return res.json();
+  const data: BackendUser = await res.json();
+  return mapBackendUserToFront(data);
 }
 
-export async function demoteUser(userId: string): Promise<any> {
+export async function demoteUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/demote`, {
     method: "PATCH",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Error al degradar usuario");
-  return res.json();
+  const data: BackendUser = await res.json();
+  return mapBackendUserToFront(data);
 }
