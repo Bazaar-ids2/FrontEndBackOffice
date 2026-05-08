@@ -8,6 +8,7 @@ import {
   demoteUser,
   User,
 } from "@/services/usersService";
+import { getCurrentUserEmail } from "@/services/authService";
 
 // ─── Constants & Utils ────────────────────────────────────────────────────────
 const ROWS_PER_PAGE = 12;
@@ -79,6 +80,8 @@ export const UsuariosBackoffice = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>("");
+
+  const currentUserEmail = getCurrentUserEmail();
 
   const [pendingAction, setPendingAction] = useState<{
     user: User;
@@ -217,7 +220,7 @@ export const UsuariosBackoffice = () => {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-stone-200 bg-stone-50">
-                  {["Correo electrónico", "Nombre", "Rol", "Estado", "Acciones"].map(h => (
+                  {["Correo electrónico", "Nombre", "Rol", "Fecha de registro", "Estado", "Acciones"].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
                       {h}
                     </th>
@@ -235,6 +238,7 @@ export const UsuariosBackoffice = () => {
                       </div>
                     </td>
                     <td className="px-4 py-3"><RoleBadge esAdmin={row.esAdmin} /></td>
+                    <td className="px-4 py-3 text-stone-500 tabular-nums text-xs">{row.fecha}</td>
                     <td className="px-4 py-3">
                       <StatusBadge estado={row.estado} />
                     </td>
@@ -244,14 +248,25 @@ export const UsuariosBackoffice = () => {
                         {row.estado === "Activo" ? (
                           <button
                             onClick={() => setPendingAction({ user: row, type: "block" })}
-                            className="text-xs font-medium text-red-600 hover:text-red-800 hover:underline"
+                            disabled={currentUserEmail === row.email || currentUserEmail === row.nombre}
+                            className={`text-xs font-medium ${
+                              currentUserEmail === row.email || currentUserEmail === row.nombre
+                                ? "text-stone-300 cursor-not-allowed"
+                                : "text-red-600 hover:text-red-800 hover:underline"
+                            }`}
+                            title={currentUserEmail === row.email || currentUserEmail === row.nombre ? "No puedes bloquearte a ti mismo" : ""}
                           >
                             Bloquear
                           </button>
                         ) : (
                           <button
                             onClick={() => setPendingAction({ user: row, type: "unblock" })}
-                            className="text-xs font-medium text-green-600 hover:text-green-800 hover:underline"
+                            disabled={currentUserEmail === row.email || currentUserEmail === row.nombre}
+                            className={`text-xs font-medium ${
+                              currentUserEmail === row.email || currentUserEmail === row.nombre
+                                ? "text-stone-300 cursor-not-allowed"
+                                : "text-green-600 hover:text-green-800 hover:underline"
+                            }`}
                           >
                             Desbloquear
                           </button>
@@ -278,7 +293,7 @@ export const UsuariosBackoffice = () => {
                 ))}
                 {paginated.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center text-stone-400 text-sm">
+                    <td colSpan={6} className="px-4 py-12 text-center text-stone-400 text-sm">
                       No se encontraron usuarios
                     </td>
                   </tr>

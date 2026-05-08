@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginAdmin, saveToken } from "@/services/authService";
 import bazaarLogo from "@/assets/bazaar_logo.png";
-import { DevTag } from "@/components/DevTag";
 
 /* ─── Eye icons ──────────────────────────────────────────────────────────── */
 const EyeOpen = () => (
@@ -23,6 +22,44 @@ const EyeClosed = () => (
     <line x1="1" y1="1" x2="23" y2="23" />
   </svg>
 );
+
+/* ─── Decorative background icons ─────────────────────────────────────── */
+const DecoIcon = ({ icon, top, left, delay }: { icon: string; top: number; left: number; delay: number }) => {
+  const style = {
+    position: "absolute" as const,
+    top: `${top}%`,
+    left: `${left}%`,
+    opacity: 0.08,
+    pointerEvents: "none" as const,
+    animation: `float 6s ease-in-out ${delay}s infinite`,
+  };
+
+  const iconSVGs: Record<string, React.ReactNode> = {
+    cart: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-32 h-32 text-orange-700">
+        <path d="M7 4V3a1 1 0 011-1h1a1 1 0 011 1v1h8V3a1 1 0 011-1h1a1 1 0 011 1v1a2 2 0 012 2v2h1a1 1 0 110 2h-.141l-.422 8.034a2 2 0 01-1.992 1.965H5.559a2 2 0 01-1.992-1.965L3.145 9H2a1 1 0 110-2h1V6a2 2 0 012-2zm2 9a1 1 0 102 0v-2a1 1 0 10-2 0v2zm4 0a1 1 0 102 0v-2a1 1 0 10-2 0v2z" />
+      </svg>
+    ),
+    box: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-28 h-28 text-orange-700">
+        <path d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+      </svg>
+    ),
+    star: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-24 h-24 text-orange-700">
+        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+      </svg>
+    ),
+    users: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="w-36 h-36 text-orange-700">
+        <path d="M12 12a4 4 0 100-8 4 4 0 000 8z" />
+        <path d="M19 21v-2a6 6 0 00-6-6H11a6 6 0 00-6 6v2a2 2 0 002 2h14a2 2 0 002-2z" />
+      </svg>
+    ),
+  };
+
+  return <div style={style}>{iconSVGs[icon]}</div>;
+};
 
 export const LoginBackoffice = () => {
   const [username, setUsername] = useState("");
@@ -55,9 +92,37 @@ export const LoginBackoffice = () => {
 
   return (
     <div
-      className="min-h-screen flex"
+      className="min-h-screen flex relative"
       style={{ background: "#fef3c7" }}
     >
+      <style>{`
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-20px); }
+        }
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .form-container {
+          animation: fadeInUp 0.6s ease-out;
+        }
+      `}</style>
+
+      {/* Decorative background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <DecoIcon icon="cart" top={10} left={5} delay={0} />
+        <DecoIcon icon="box" top={60} left={8} delay={1} />
+        <DecoIcon icon="star" top={75} left={85} delay={0.5} />
+        <DecoIcon icon="users" top={20} left={80} delay={1.5} />
+      </div>
+
       {/* ── Left panel (decorative) ───────────────────────────────── */}
       <div
         className="hidden lg:flex flex-col justify-between w-[420px] flex-shrink-0 px-12 py-14"
@@ -71,7 +136,6 @@ export const LoginBackoffice = () => {
         </div>
 
         <div>
-          <DevTag label="Maquetado" className="mb-4" />
           <p className="text-orange-200 text-sm font-medium uppercase tracking-widest mb-4">
             Panel de administración
           </p>
@@ -89,7 +153,7 @@ export const LoginBackoffice = () => {
       </div>
 
       {/* ── Right panel (form) ────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 relative z-10">
         {/* Mobile logo */}
           <div className="flex lg:hidden items-center gap-2 mb-10">
           <div
@@ -101,7 +165,7 @@ export const LoginBackoffice = () => {
           <span className="text-orange-800 font-bold text-xl tracking-tight">bazaar</span>
         </div>
 
-        <div className="w-full max-w-[380px]">
+        <div className="w-full max-w-[380px] form-container">
           {/* Logo + heading (desktop) */}
           <div className="hidden lg:block mb-8">
             <div

@@ -113,13 +113,22 @@ export async function getOrders(params: {
     totalElements = data.total ?? data.items.length;
   }
 
-  const mappedOrders: Order[] = rawOrders.map((o) => ({
-    id: String(o.id),
-    comprador: o.buyer_email ?? o.user_email ?? "Sin comprador",
-    fecha: o.date ?? o.created_at ?? new Date().toLocaleDateString("es-AR"),
-    estado: ORDER_STATUS_MAP[o.status] ?? "Pendiente de pago",
-    monto: `$${Number(o.total_amount || 0).toLocaleString("es-AR")}`,
-  }));
+  const mappedOrders: Order[] = rawOrders.map((o: any) => {
+    // Format date string gracefully
+    let formattedDate = o.createdAt ?? o.fecha ?? new Date().toLocaleDateString("es-AR");
+    if (o.createdAt && o.createdAt.includes("T")) {
+      const d = new Date(o.createdAt);
+      formattedDate = d.toLocaleDateString("es-AR") + " " + d.toLocaleTimeString("es-AR", {hour: '2-digit', minute:'2-digit'});
+    }
+
+    return {
+      id: String(o.id ?? "N/A"),
+      comprador: o.buyerName ?? o.buyer_email ?? o.email ?? "Sin comprador",
+      fecha: formattedDate,
+      estado: ORDER_STATUS_MAP[o.status as BackendOrderStatus] ?? o.status ?? "Pendiente de pago",
+      monto: `$${Number(o.totalAmount ?? o.total_amount ?? 0).toLocaleString("es-AR")}`,
+    };
+  });
 
   return {
     orders: mappedOrders,

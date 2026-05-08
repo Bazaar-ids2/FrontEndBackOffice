@@ -37,6 +37,11 @@ export async function loginAdmin(credentials: LoginCredentials): Promise<AuthRes
     } catch (e) {
       // Si no es JSON, mantenemos el mensaje por defecto
     }
+
+    if (typeof errMsg === "string" && (errMsg.toLowerCase().includes("block") || errMsg.toLowerCase().includes("suspend"))) {
+      errMsg = "Tu cuenta se encuentra suspendida. Contacta a soporte.";
+    }
+
     throw new Error(errMsg);
   }
 
@@ -65,4 +70,17 @@ export function clearToken(): void {
 
 export function isAuthenticated(): boolean {
   return getToken() !== null;
+}
+
+export function getCurrentUserEmail(): string | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const payloadBase64 = token.split(".")[1];
+    const decodedJson = atob(payloadBase64.replace(/-/g, "+").replace(/_/g, "/"));
+    const payload = JSON.parse(decodedJson);
+    return payload.sub || payload.email || null;
+  } catch (e) {
+    return null;
+  }
 }

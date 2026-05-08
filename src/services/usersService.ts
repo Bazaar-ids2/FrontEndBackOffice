@@ -30,15 +30,24 @@ export interface User {
 }
 
 // Mapea la respuesta del backend al formato que necesita nuestro front
-function mapBackendUserToFront(u: BackendUser): User {
+function mapBackendUserToFront(u: any): User {
+  // Format date string gracefully if present
+  let formattedDate = u.createdAt ?? u.created_at ?? "Sin fecha";
+  if (formattedDate !== "Sin fecha" && formattedDate.includes("T")) {
+    const d = new Date(formattedDate);
+    formattedDate = d.toLocaleDateString("es-AR");
+  } else if (formattedDate === "Sin fecha") {
+    // Some backends might not return it
+    formattedDate = new Date().toLocaleDateString("es-AR");
+  }
+
   return {
     id: String(u.id),
     email: u.email,
-    nombre: u.name,
-    // La API actual no retorna fecha, hardcodeamos la fecha actual o dejamos en blanco
-    fecha: new Date().toLocaleDateString("es-AR"),
-    estado: u.is_blocked ? "Bloqueado" : "Activo",
-    esAdmin: u.is_admin,
+    nombre: u.name ?? u.nombre ?? u.email,
+    fecha: formattedDate,
+    estado: u.is_blocked || u.isBlocked ? "Bloqueado" : "Activo",
+    esAdmin: u.is_admin || u.isAdmin || false,
   };
 }
 
