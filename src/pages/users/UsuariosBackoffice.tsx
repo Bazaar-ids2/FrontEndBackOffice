@@ -1,9 +1,17 @@
 import { useMemo, useState, useEffect } from "react";
 import { Header } from "@/components/layout/Header";
+import {
+  getUsers,
+  blockUser,
+  unblockUser,
+  promoteUser,
+  demoteUser,
+  User as ServiceUser,
+} from "@/services/usersService";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type UserStatus = "Activo" | "Bloqueado";
-type User = { id: string; email: string; nombre: string; fecha: string; estado: UserStatus };
+type User = { id: string; email: string; nombre: string; fecha: string; estado: UserStatus; esAdmin?: boolean };
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
 const IMAGE_BASE_USERS: User[] = [
@@ -74,6 +82,8 @@ export const UsuariosBackoffice = () => {
   const [searchFilter, setSearchFilter] = useState<"nombre" | "email">("nombre");
   const [currentPage, setCurrentPage] = useState(1);
   const [users, setUsers] = useState<User[]>(MOCK_USERS);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [pendingUser, setPendingUser] = useState<User | null>(null);
 
   const filtered = useMemo(() => {
@@ -96,12 +106,102 @@ export const UsuariosBackoffice = () => {
   const handleSearch = () => { setCurrentPage(1); setAppliedSearch(searchTerm); };
   const resetSearch  = () => { setSearchTerm(""); setAppliedSearch(""); setCurrentPage(1); };
 
-  const confirmToggle = () => {
+  useEffect(() => {
+    // fetch users when component mounts or filters change
+    let mounted = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
+        if (!mounted) return;
+        // normalize server user shape if needed
+        const normalized: User[] = res.users.map((u: any) => ({
+          id: String(u.id),
+          email: u.email ?? u.email,
+          nombre: u.name ?? u.nombre ?? u.email,
+          fecha: u.fecha ?? new Date().toLocaleDateString(),
+          estado: u.is_blocked ? "Bloqueado" : "Activo",
+          esAdmin: !!u.is_admin,
+        }));
+        setUsers(normalized);
+      } catch (err) {
+        // fallback: keep mock users
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, [currentPage, appliedSearch]);
+
+  const confirmToggle = async () => {
     if (!pendingUser) return;
-    setUsers(prev => prev.map(u =>
-      u.id === pendingUser.id ? { ...u, estado: u.estado === "Activo" ? "Bloqueado" : "Activo" } : u
-    ));
-    setPendingUser(null);
+    setActionLoading(pendingUser.id);
+    try {
+      if (pendingUser.estado === "Activo") {
+        await blockUser(pendingUser.id);
+      } else {
+        await unblockUser(pendingUser.id);
+      }
+      // refresh list (simple: refetch)
+      const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
+      const normalized: User[] = res.users.map((u: any) => ({
+        id: String(u.id),
+        email: u.email ?? u.email,
+        nombre: u.name ?? u.nombre ?? u.email,
+        fecha: u.fecha ?? new Date().toLocaleDateString(),
+        estado: u.is_blocked ? "Bloqueado" : "Activo",
+        esAdmin: !!u.is_admin,
+      }));
+      setUsers(normalized);
+    } catch (err) {
+      // ignore for now
+    } finally {
+      setActionLoading(null);
+      setPendingUser(null);
+    }
+  };
+
+  const handlePromote = async (u: User) => {
+    setActionLoading(u.id);
+    try {
+      await promoteUser(u.id);
+      const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
+      const normalized: User[] = res.users.map((x: any) => ({
+        id: String(x.id),
+        email: x.email ?? x.email,
+        nombre: x.name ?? x.nombre ?? x.email,
+        fecha: x.fecha ?? new Date().toLocaleDateString(),
+        estado: x.is_blocked ? "Bloqueado" : "Activo",
+        esAdmin: !!x.is_admin,
+      }));
+      setUsers(normalized);
+    } catch (err) {
+      // noop
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDemote = async (u: User) => {
+    setActionLoading(u.id);
+    try {
+      await demoteUser(u.id);
+      const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
+      const normalized: User[] = res.users.map((x: any) => ({
+        id: String(x.id),
+        email: x.email ?? x.email,
+        nombre: x.name ?? x.nombre ?? x.email,
+        fecha: x.fecha ?? new Date().toLocaleDateString(),
+        estado: x.is_blocked ? "Bloqueado" : "Activo",
+        esAdmin: !!x.is_admin,
+      }));
+      setUsers(normalized);
+    } catch (err) {
+      // noop
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   return (
@@ -190,16 +290,27 @@ export const UsuariosBackoffice = () => {
                     {row.email === "adminbazaar@gmail.com" ? (
                       <span className="text-xs text-stone-400 italic">sin acción</span>
                     ) : (
-                      <button
-                        onClick={() => setPendingUser(row)}
-                        className={`text-xs font-semibold px-3 py-1 rounded-lg border transition-colors ${
-                          row.estado === "Activo"
-                            ? "border-red-200 text-red-700 hover:bg-red-50"
-                            : "border-green-200 text-green-700 hover:bg-green-50"
-                        }`}
-                      >
-                        {row.estado === "Activo" ? "Bloquear" : "Desbloquear"}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setPendingUser(row)}
+                          disabled={!!actionLoading}
+                          className={`text-xs font-semibold px-3 py-1 rounded-lg border transition-colors ${
+                            row.estado === "Activo"
+                              ? "border-red-200 text-red-700 hover:bg-red-50"
+                              : "border-green-200 text-green-700 hover:bg-green-50"
+                          }`}
+                        >
+                          {row.estado === "Activo" ? "Bloquear" : "Desbloquear"}
+                        </button>
+
+                        <button
+                          onClick={() => row.esAdmin ? handleDemote(row) : handlePromote(row)}
+                          disabled={!!actionLoading}
+                          className="text-xs px-2 py-1 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100"
+                        >
+                          {row.esAdmin ? "Demote" : "Promote"}
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>

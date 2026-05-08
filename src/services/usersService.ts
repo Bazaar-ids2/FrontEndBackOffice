@@ -6,7 +6,7 @@ function authHeaders(): Record<string, string> {
   const token = getToken();
   return {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(token ? { Authorization: `Bearer ${token}`, "x-user-id": token } : {}),
   };
 }
 
@@ -49,7 +49,7 @@ export async function getUsers(params: {
 
 export async function blockUser(userId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/block`, {
-    method: "POST",
+    method: "PATCH",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Error al bloquear usuario");
@@ -57,8 +57,26 @@ export async function blockUser(userId: string): Promise<void> {
 
 export async function unblockUser(userId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/unblock`, {
-    method: "POST",
+    method: "PATCH",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Error al desbloquear usuario");
+}
+
+export async function promoteUser(userId: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/admin/users/${userId}/promote`, {
+    method: "PATCH",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Error al promover usuario");
+  return res.json();
+}
+
+export async function demoteUser(userId: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/admin/users/${userId}/demote`, {
+    method: "PATCH",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Error al degradar usuario");
+  return res.json();
 }
