@@ -190,7 +190,7 @@ export const LoginBackoffice = () => {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-            {/* Username */}
+            {/* Email */}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="login-email" className="text-sm font-medium text-stone-700">
                 Correo electrónico
@@ -208,7 +208,7 @@ export const LoginBackoffice = () => {
                   background: "#fff",
                   border: `1.5px solid ${email ? "#c2410c" : "#e7e5e4"}`,
                   outline: "none",
-                  boxShadow: username ? "0 0 0 3px rgba(194,65,12,0.08)" : "none",
+                  boxShadow: email ? "0 0 0 3px rgba(194,65,12,0.08)" : "none",
                 }}
                 onFocus={(e) => {
                   e.currentTarget.style.border = "1.5px solid #c2410c";
