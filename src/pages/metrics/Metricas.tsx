@@ -151,10 +151,10 @@ export const Metricas = () => {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-amber-100">
       <Header showNav />
 
-      <div className="flex-1 bg-amber-100 px-3 py-5 md:px-6">
+      <div className="flex-1 px-3 py-5 md:px-6">
         <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold text-orange-900">Período:</span>

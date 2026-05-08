@@ -158,20 +158,20 @@ export const DetalleOrden = () => {
 
   if (!order) {
     return (
-      <div className="flex flex-col min-h-screen bg-white">
+      <div className="flex flex-col min-h-screen bg-amber-100">
         <Header showNav />
-        <div className="flex-1 bg-amber-100 flex items-center justify-center">
-          <span className="text-stone-700 text-lg">Orden no encontrada</span>
+        <div className="flex-1 flex items-center justify-center">
+          <span className="text-orange-300 text-lg">Orden no encontrada</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-col min-h-screen bg-amber-100">
       <Header showNav />
 
-      <div className="flex-1 bg-amber-100 w-full px-4 md:px-8 xl:px-10 pb-8">
+      <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8">
         <div className="w-full max-w-[1500px] mx-auto px-2 md:px-4 xl:px-6 pt-5 md:pt-8">
           <button
             type="button"

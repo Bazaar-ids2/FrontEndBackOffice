@@ -245,10 +245,10 @@ export const OrdenesBackoffice = () => {
   const pages = buildPages(currentPage, totalPages);
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-col min-h-screen bg-amber-100">
       <Header showNav />
 
-      <div className="flex-1 bg-amber-100 w-full px-1 md:px-0 pb-4">
+      <div className="flex-1 w-full px-1 md:px-0 pb-4">
         <div className="w-full px-4 pt-5 pb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex w-44 items-center bg-white rounded-lg border border-solid border-[#cac4d0]">
             <div className="inline-flex h-8 items-center justify-between gap-2 px-4 py-1.5 relative flex-1">
@@ -367,8 +367,8 @@ export const OrdenesBackoffice = () => {
             disabled={currentPage === 1}
             className="justify-center px-3 py-2 rounded-lg opacity-50 inline-flex items-center gap-2 disabled:cursor-not-allowed"
           >
-            <ArrowLeft className="!relative !w-4 !h-4 text-[#757575]" />
-            <span className="text-[#757575] text-base whitespace-nowrap">
+            <ArrowLeft className="!relative !w-4 !h-4 text-orange-400" />
+            <span className="text-orange-400 text-base whitespace-nowrap">
               Anterior
             </span>
           </button>
@@ -382,10 +382,10 @@ export const OrdenesBackoffice = () => {
                 }
                 className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-normal tracking-[0] leading-[normal] ${
                   currentPage === page
-                    ? "bg-orange-700 text-white"
+                    ? "bg-orange-600 text-white"
                     : page === "..."
-                      ? "text-[#1e1e1e] cursor-default hover:bg-transparent"
-                      : "text-[#1e1e1e] hover:bg-orange-100 cursor-pointer"
+                      ? "text-orange-300 cursor-default hover:bg-transparent"
+                      : "text-orange-300 hover:bg-orange-900/40 cursor-pointer"
                 }`}
                 disabled={page === "..."}
               >
@@ -401,10 +401,10 @@ export const OrdenesBackoffice = () => {
             disabled={currentPage === totalPages}
             className="justify-center px-3 py-2 rounded-lg inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="text-[#1e1e1e] text-base whitespace-nowrap">
+            <span className="text-orange-400 text-base whitespace-nowrap">
               Siguiente
             </span>
-            <ArrowRight className="!relative !w-4 !h-4 text-[#1e1e1e]" />
+            <ArrowRight className="!relative !w-4 !h-4 text-orange-400" />
           </button>
         </div>
       </div>

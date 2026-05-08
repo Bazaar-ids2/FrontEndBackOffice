@@ -8,14 +8,21 @@ export interface AuthResponse {
 }
 
 export async function loginAdmin(credentials: LoginCredentials): Promise<AuthResponse> {
-  const email = credentials.email.trim();
+  const username = credentials.email.trim();
   const password = credentials.password.trim();
 
-  if (!email || !password) {
+  if (!username || !password) {
     throw new Error("Completá todos los campos");
   }
 
-  // Mock de autenticación: permite ingresar con cualquier email/contraseña.
+  // Credenciales hardcodeadas de administrador
+  if (username !== "admin" || password !== "admin") {
+    // Simula latencia de red
+    await new Promise((r) => setTimeout(r, 600));
+    throw new Error("Usuario o contraseña incorrectos");
+  }
+
+  await new Promise((r) => setTimeout(r, 600));
   return {
     token: `mock-admin-token-${Date.now()}`,
   };
