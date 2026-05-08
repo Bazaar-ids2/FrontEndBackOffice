@@ -1,4 +1,5 @@
 import { Header } from "@/components/layout/Header";
+import { DevTag } from "@/components/DevTag";
 import {
   Check,
   CheckCheck,
@@ -181,6 +182,10 @@ export const DetalleOrden = () => {
             <ArrowLeft />
             <span className="font-medium text-[#1e1e1e] text-2xl leading-7">Volver</span>
           </button>
+
+          <div className="mt-4">
+            <DevTag label="Maquetado" />
+          </div>
 
           <h1 className="text-[#1e1e1e] text-[38px] md:text-[44px] font-semibold mt-4 leading-tight">
             {order.titulo}

@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
+import { DevTag } from "@/components/DevTag";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type OrderStatus =
@@ -98,6 +99,8 @@ export const OrdenesBackoffice = () => {
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
         {/* ── Toolbar ──────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
+          <DevTag label="Maquetado" />
+
           {/* Estado filter */}
           <div className="relative">
             <select

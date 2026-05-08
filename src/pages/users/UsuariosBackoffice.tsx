@@ -6,30 +6,10 @@ import {
   unblockUser,
   promoteUser,
   demoteUser,
-  User as ServiceUser,
+  User,
 } from "@/services/usersService";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-type UserStatus = "Activo" | "Bloqueado";
-type User = { id: string; email: string; nombre: string; fecha: string; estado: UserStatus; esAdmin?: boolean };
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-const IMAGE_BASE_USERS: User[] = [
-  { id: "1", email: "juangomez81@gmail.com",  nombre: "Juan Gomez",   fecha: "21/05/2026", estado: "Activo" },
-  { id: "2", email: "luciaperez12@gmail.com", nombre: "Lucía Pérez",  fecha: "19/06/2026", estado: "Bloqueado" },
-  { id: "3", email: "adminbazaar@gmail.com",  nombre: "Admin",        fecha: "07/04/2026", estado: "Activo" },
-];
-const MOCK_USERS: User[] = [
-  ...IMAGE_BASE_USERS,
-  ...Array.from({ length: 949 }, (_, i) => ({
-    id: String(i + 4),
-    email: `usuario${i + 4}@gmail.com`,
-    nombre: `Usuario ${i + 4}`,
-    fecha: `${String((i % 28) + 1).padStart(2, "0")}/${String((i % 12) + 1).padStart(2, "0")}/2026`,
-    estado: (i % 2 === 0 ? "Activo" : "Bloqueado") as UserStatus,
-  })),
-];
-
+// ─── Constants & Utils ────────────────────────────────────────────────────────
 const ROWS_PER_PAGE = 12;
 
 function buildPages(current: number, total: number): (number | "...")[] {
@@ -39,8 +19,8 @@ function buildPages(current: number, total: number): (number | "...")[] {
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
-// ─── Status badge ─────────────────────────────────────────────────────────────
-function StatusBadge({ estado }: { estado: UserStatus }) {
+// ─── Subcomponents ────────────────────────────────────────────────────────────
+function StatusBadge({ estado }: { estado: User["estado"] }) {
   const active = estado === "Activo";
   return (
     <span
@@ -52,7 +32,7 @@ function StatusBadge({ estado }: { estado: UserStatus }) {
       }
     >
       <span
-        className="w-1.5 h-1.5 rounded-full"
+        className="w-1.5 h-1.5 rounded-full flex-shrink-0"
         style={{ background: active ? "#16a34a" : "#dc2626" }}
       />
       {estado}
@@ -60,11 +40,25 @@ function StatusBadge({ estado }: { estado: UserStatus }) {
   );
 }
 
-// ─── Avatar initials ──────────────────────────────────────────────────────────
+function RoleBadge({ esAdmin }: { esAdmin: boolean }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase"
+      style={
+        esAdmin
+          ? { background: "#fef3c7", color: "#d97706", border: "1px solid #fde68a" }
+          : { background: "#f3f4f6", color: "#6b7280", border: "1px solid #e5e7eb" }
+      }
+    >
+      {esAdmin ? "Admin" : "Usuario"}
+    </span>
+  );
+}
+
 function Avatar({ nombre }: { nombre: string }) {
   const initials = nombre.split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
   const colors = ["#f59e0b","#c2410c","#7c3aed","#0891b2","#059669"];
-  const bg = colors[nombre.charCodeAt(0) % colors.length];
+  const bg = colors[nombre.charCodeAt(0) % colors.length] ?? "#f59e0b";
   return (
     <div
       className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
@@ -80,12 +74,38 @@ export const UsuariosBackoffice = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [searchFilter, setSearchFilter] = useState<"nombre" | "email">("nombre");
+  
   const [currentPage, setCurrentPage] = useState(1);
-  const [users, setUsers] = useState<User[]>(MOCK_USERS);
-  const [loading, setLoading] = useState(false);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [pendingUser, setPendingUser] = useState<User | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>("");
 
+  const [pendingAction, setPendingAction] = useState<{
+    user: User;
+    type: "block" | "unblock" | "promote" | "demote";
+  } | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Load users from backend
+  useEffect(() => {
+    let mounted = true;
+    const fetchUsers = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await getUsers();
+        if (mounted) setUsers(data);
+      } catch (err) {
+        if (mounted) setError(err instanceof Error ? err.message : "Error al cargar usuarios");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    fetchUsers();
+    return () => { mounted = false; };
+  }, []);
+
+  // Filtering & Pagination
   const filtered = useMemo(() => {
     const t = appliedSearch.trim().toLowerCase();
     if (!t) return users;
@@ -106,101 +126,26 @@ export const UsuariosBackoffice = () => {
   const handleSearch = () => { setCurrentPage(1); setAppliedSearch(searchTerm); };
   const resetSearch  = () => { setSearchTerm(""); setAppliedSearch(""); setCurrentPage(1); };
 
-  useEffect(() => {
-    // fetch users when component mounts or filters change
-    let mounted = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
-        if (!mounted) return;
-        // normalize server user shape if needed
-        const normalized: User[] = res.users.map((u: any) => ({
-          id: String(u.id),
-          email: u.email ?? u.email,
-          nombre: u.name ?? u.nombre ?? u.email,
-          fecha: u.fecha ?? new Date().toLocaleDateString(),
-          estado: u.is_blocked ? "Bloqueado" : "Activo",
-          esAdmin: !!u.is_admin,
-        }));
-        setUsers(normalized);
-      } catch (err) {
-        // fallback: keep mock users
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-    return () => { mounted = false; };
-  }, [currentPage, appliedSearch]);
-
-  const confirmToggle = async () => {
-    if (!pendingUser) return;
-    setActionLoading(pendingUser.id);
+  // API Actions
+  const confirmAction = async () => {
+    if (!pendingAction) return;
+    setActionLoading(true);
     try {
-      if (pendingUser.estado === "Activo") {
-        await blockUser(pendingUser.id);
-      } else {
-        await unblockUser(pendingUser.id);
-      }
-      // refresh list (simple: refetch)
-      const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
-      const normalized: User[] = res.users.map((u: any) => ({
-        id: String(u.id),
-        email: u.email ?? u.email,
-        nombre: u.name ?? u.nombre ?? u.email,
-        fecha: u.fecha ?? new Date().toLocaleDateString(),
-        estado: u.is_blocked ? "Bloqueado" : "Activo",
-        esAdmin: !!u.is_admin,
-      }));
-      setUsers(normalized);
-    } catch (err) {
-      // ignore for now
-    } finally {
-      setActionLoading(null);
-      setPendingUser(null);
-    }
-  };
+      let updatedUser: User;
+      const { user, type } = pendingAction;
+      
+      if (type === "block")   updatedUser = await blockUser(user.id);
+      if (type === "unblock") updatedUser = await unblockUser(user.id);
+      if (type === "promote") updatedUser = await promoteUser(user.id);
+      if (type === "demote")  updatedUser = await demoteUser(user.id);
 
-  const handlePromote = async (u: User) => {
-    setActionLoading(u.id);
-    try {
-      await promoteUser(u.id);
-      const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
-      const normalized: User[] = res.users.map((x: any) => ({
-        id: String(x.id),
-        email: x.email ?? x.email,
-        nombre: x.name ?? x.nombre ?? x.email,
-        fecha: x.fecha ?? new Date().toLocaleDateString(),
-        estado: x.is_blocked ? "Bloqueado" : "Activo",
-        esAdmin: !!x.is_admin,
-      }));
-      setUsers(normalized);
+      // We update the local state with the returned user directly
+      setUsers(prev => prev.map(u => u.id === user.id ? updatedUser! : u));
     } catch (err) {
-      // noop
+      alert(err instanceof Error ? err.message : "Hubo un error al ejecutar la acción.");
     } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const handleDemote = async (u: User) => {
-    setActionLoading(u.id);
-    try {
-      await demoteUser(u.id);
-      const res = await getUsers({ page: currentPage, limit: ROWS_PER_PAGE, search: appliedSearch });
-      const normalized: User[] = res.users.map((x: any) => ({
-        id: String(x.id),
-        email: x.email ?? x.email,
-        nombre: x.name ?? x.nombre ?? x.email,
-        fecha: x.fecha ?? new Date().toLocaleDateString(),
-        estado: x.is_blocked ? "Bloqueado" : "Activo",
-        esAdmin: !!x.is_admin,
-      }));
-      setUsers(normalized);
-    } catch (err) {
-      // noop
-    } finally {
-      setActionLoading(null);
+      setActionLoading(false);
+      setPendingAction(null);
     }
   };
 
@@ -211,7 +156,6 @@ export const UsuariosBackoffice = () => {
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
         {/* ── Toolbar ──────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
-          {/* Filter select */}
           <div className="relative">
             <select
               value={searchFilter}
@@ -226,7 +170,6 @@ export const UsuariosBackoffice = () => {
             </svg>
           </div>
 
-          {/* Search input */}
           <div className="relative flex-1 min-w-[200px] max-w-sm">
             <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
@@ -261,137 +204,168 @@ export const UsuariosBackoffice = () => {
         </div>
 
         {/* ── Table card ───────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-stone-200 bg-stone-50">
-                {["Correo electrónico", "Nombre", "Fecha de registro", "Estado", "Acción"].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">
-              {paginated.map((row, i) => (
-                <tr key={row.id} className="group hover:bg-amber-50 transition-colors" style={{ animationDelay: `${i * 20}ms` }}>
-                  <td className="px-4 py-3 text-stone-600 font-mono text-xs">{row.email}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <Avatar nombre={row.nombre} />
-                      <span className="text-stone-800 font-medium">{row.nombre}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-stone-500 tabular-nums">{row.fecha}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge estado={row.estado} />
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.email === "adminbazaar@gmail.com" ? (
-                      <span className="text-xs text-stone-400 italic">sin acción</span>
-                    ) : (
+        {loading ? (
+          <div className="bg-white rounded-xl border border-stone-200 shadow-sm p-12 text-center text-stone-500 text-sm">
+            Cargando usuarios...
+          </div>
+        ) : error ? (
+          <div className="bg-red-50 rounded-xl border border-red-200 p-6 text-center text-red-600 text-sm font-medium">
+            {error}
+          </div>
+        ) : (
+          <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-stone-200 bg-stone-50">
+                  {["Correo electrónico", "Nombre", "Rol", "Estado", "Acciones"].map(h => (
+                    <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {paginated.map((row, i) => (
+                  <tr key={row.id} className="group hover:bg-amber-50 transition-colors">
+                    <td className="px-4 py-3 text-stone-600 font-mono text-xs">{row.email}</td>
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setPendingUser(row)}
-                          disabled={!!actionLoading}
-                          className={`text-xs font-semibold px-3 py-1 rounded-lg border transition-colors ${
-                            row.estado === "Activo"
-                              ? "border-red-200 text-red-700 hover:bg-red-50"
-                              : "border-green-200 text-green-700 hover:bg-green-50"
-                          }`}
-                        >
-                          {row.estado === "Activo" ? "Bloquear" : "Desbloquear"}
-                        </button>
-
-                        <button
-                          onClick={() => row.esAdmin ? handleDemote(row) : handlePromote(row)}
-                          disabled={!!actionLoading}
-                          className="text-xs px-2 py-1 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100"
-                        >
-                          {row.esAdmin ? "Demote" : "Promote"}
-                        </button>
+                        <Avatar nombre={row.nombre || row.email} />
+                        <span className="text-stone-800 font-medium">{row.nombre || "Sin nombre"}</span>
                       </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {paginated.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-stone-400 text-sm">
-                    No se encontraron usuarios
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                    <td className="px-4 py-3"><RoleBadge esAdmin={row.esAdmin} /></td>
+                    <td className="px-4 py-3">
+                      <StatusBadge estado={row.estado} />
+                    </td>
+                    <td className="px-4 py-3">
+                      {/* Dropdown-like simple actions or flex buttons */}
+                      <div className="flex items-center gap-2">
+                        {row.estado === "Activo" ? (
+                          <button
+                            onClick={() => setPendingAction({ user: row, type: "block" })}
+                            className="text-xs font-medium text-red-600 hover:text-red-800 hover:underline"
+                          >
+                            Bloquear
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setPendingAction({ user: row, type: "unblock" })}
+                            className="text-xs font-medium text-green-600 hover:text-green-800 hover:underline"
+                          >
+                            Desbloquear
+                          </button>
+                        )}
+                        <span className="text-stone-300">|</span>
+                        {row.esAdmin ? (
+                          <button
+                            onClick={() => setPendingAction({ user: row, type: "demote" })}
+                            className="text-xs font-medium text-orange-600 hover:text-orange-800 hover:underline"
+                          >
+                            Quitar Admin
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setPendingAction({ user: row, type: "promote" })}
+                            className="text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                          >
+                            Hacer Admin
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {paginated.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-stone-400 text-sm">
+                      No se encontraron usuarios
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* ── Pagination ───────────────────────────────────────── */}
-        <div className="flex items-center justify-between mt-4 px-1">
-          <span className="text-xs text-stone-500">
-            Página {currentPage} de {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </button>
-            {pages.map((page, idx) => (
+        {!loading && !error && (
+          <div className="flex items-center justify-between mt-4 px-1">
+            <span className="text-xs text-stone-500">
+              Página {currentPage} de {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
               <button
-                key={idx}
-                onClick={() => typeof page === "number" && setCurrentPage(page)}
-                disabled={page === "..."}
-                className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm transition-colors ${
-                  currentPage === page
-                    ? "bg-orange-700 text-white font-semibold"
-                    : page === "..."
-                      ? "text-stone-400 cursor-default"
-                      : "text-stone-600 hover:bg-stone-100 border border-stone-200"
-                }`}
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                {page}
+                <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
-            ))}
-            <button
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </button>
+              {pages.map((page, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => typeof page === "number" && setCurrentPage(page)}
+                  disabled={page === "..."}
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm transition-colors ${
+                    currentPage === page
+                      ? "bg-orange-700 text-white font-semibold"
+                      : page === "..."
+                        ? "text-stone-400 cursor-default"
+                        : "text-stone-600 hover:bg-stone-100 border border-stone-200"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ── Confirm modal ────────────────────────────────────────── */}
-      {pendingUser && (
+      {pendingAction && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4 backdrop-blur-sm">
           <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm">
             <h2 className="text-stone-900 text-lg font-bold mb-1">
-              {pendingUser.estado === "Activo" ? "¿Bloquear usuario?" : "¿Desbloquear usuario?"}
+              {pendingAction.type === "block"   && "¿Bloquear usuario?"}
+              {pendingAction.type === "unblock" && "¿Desbloquear usuario?"}
+              {pendingAction.type === "promote" && "¿Hacer Administrador?"}
+              {pendingAction.type === "demote"  && "¿Quitar permisos de Admin?"}
             </h2>
             <p className="text-stone-500 text-sm mb-5">
-              {pendingUser.estado === "Activo"
-                ? `${pendingUser.nombre} perderá acceso a la plataforma.`
-                : `${pendingUser.nombre} recuperará acceso a la plataforma.`}
+              {pendingAction.type === "block"   && `"${pendingAction.user.nombre}" perderá acceso a la plataforma.`}
+              {pendingAction.type === "unblock" && `"${pendingAction.user.nombre}" recuperará acceso a la plataforma.`}
+              {pendingAction.type === "promote" && `"${pendingAction.user.nombre}" tendrá acceso total al Backoffice.`}
+              {pendingAction.type === "demote"  && `"${pendingAction.user.nombre}" volverá a ser un usuario normal.`}
             </p>
             <div className="flex gap-2">
               <button
-                onClick={() => setPendingUser(null)}
-                className="flex-1 h-10 rounded-xl border border-stone-300 text-stone-700 text-sm font-medium hover:bg-stone-50 transition-colors"
+                onClick={() => setPendingAction(null)}
+                disabled={actionLoading}
+                className="flex-1 h-10 rounded-xl border border-stone-300 text-stone-700 text-sm font-medium hover:bg-stone-50 transition-colors disabled:opacity-50"
               >
                 Cancelar
               </button>
               <button
-                onClick={confirmToggle}
-                className={`flex-1 h-10 rounded-xl text-white text-sm font-semibold transition-colors ${
-                  pendingUser.estado === "Activo" ? "bg-red-600 hover:bg-red-700" : "bg-green-600 hover:bg-green-700"
+                onClick={confirmAction}
+                disabled={actionLoading}
+                className={`flex-1 h-10 rounded-xl text-white text-sm font-semibold transition-colors disabled:opacity-50 ${
+                  pendingAction.type === "block" || pendingAction.type === "demote"
+                    ? "bg-red-600 hover:bg-red-700" 
+                    : pendingAction.type === "promote"
+                    ? "bg-blue-600 hover:bg-blue-700"
+                    : "bg-green-600 hover:bg-green-700"
                 }`}
               >
-                {pendingUser.estado === "Activo" ? "Sí, bloquear" : "Sí, desbloquear"}
+                {actionLoading ? "Confirmando..." : "Sí, confirmar"}
               </button>
             </div>
           </div>

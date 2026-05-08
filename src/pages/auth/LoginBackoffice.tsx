@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginAdmin, saveToken } from "@/services/authService";
 import bazaarLogo from "@/assets/bazaar_logo.png";
+import { DevTag } from "@/components/DevTag";
 
 /* ─── Eye icons ──────────────────────────────────────────────────────────── */
 const EyeOpen = () => (
@@ -70,6 +71,7 @@ export const LoginBackoffice = () => {
         </div>
 
         <div>
+          <DevTag label="Maquetado" className="mb-4" />
           <p className="text-orange-200 text-sm font-medium uppercase tracking-widest mb-4">
             Panel de administración
           </p>

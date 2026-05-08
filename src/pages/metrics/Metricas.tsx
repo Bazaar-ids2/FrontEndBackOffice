@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { EChart } from "@/components/EChart";
+import { DevTag } from "@/components/DevTag";
 
 // ─── Static data ──────────────────────────────────────────────────────────────
 const periodOptions = [
@@ -161,6 +162,9 @@ export const Metricas = () => {
       <Header showNav />
 
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+        <div className="mb-4">
+          <DevTag label="Maquetado" />
+        </div>
 
         {/* ── Period selector + export ─────────────────────────── */}
         <div className="flex flex-wrap items-center gap-2 mb-6">
