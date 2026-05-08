@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 import { getProducts, disableProduct, enableProduct } from "@/services/productsService";
 import type { Product } from "@/services/productsService";
+import { DevTag } from "@/components/DevTag";
 
 function buildPages(current: number, total: number): (number | "...")[] {
   if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
@@ -101,6 +102,7 @@ export const ProductosBackoffice = () => {
       <Header showNav />
 
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+        <DevTag label="Maquetado" className="mb-4" />
         {/* ── Toolbar ──────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
