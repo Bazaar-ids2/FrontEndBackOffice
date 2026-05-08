@@ -62,7 +62,7 @@ const DecoIcon = ({ icon, top, left, delay }: { icon: string; top: number; left:
 };
 
 export const LoginBackoffice = () => {
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -73,14 +73,14 @@ export const LoginBackoffice = () => {
     e.preventDefault();
     setError("");
 
-    if (!username || !password) {
+    if (!email || !password) {
       setError("Completá todos los campos");
       return;
     }
 
     setLoading(true);
     try {
-      const { token } = await loginAdmin({ email: username, password });
+      const { token } = await loginAdmin({ email, password });
       saveToken(token);
       navigate("/users");
     } catch (err) {
@@ -190,32 +190,32 @@ export const LoginBackoffice = () => {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-            {/* Username */}
+            {/* Email */}
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="login-username" className="text-sm font-medium text-stone-700">
-                Usuario
+              <label htmlFor="login-email" className="text-sm font-medium text-stone-700">
+                Correo electrónico
               </label>
               <input
-                id="login-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
-                autoComplete="username"
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@correo.com"
+                autoComplete="email"
                 disabled={loading}
                 className="h-11 w-full rounded-lg px-3.5 text-sm text-stone-900 placeholder-stone-400 transition-all duration-150 disabled:opacity-60"
                 style={{
                   background: "#fff",
-                  border: `1.5px solid ${username ? "#c2410c" : "#e7e5e4"}`,
+                  border: `1.5px solid ${email ? "#c2410c" : "#e7e5e4"}`,
                   outline: "none",
-                  boxShadow: username ? "0 0 0 3px rgba(194,65,12,0.08)" : "none",
+                  boxShadow: email ? "0 0 0 3px rgba(194,65,12,0.08)" : "none",
                 }}
                 onFocus={(e) => {
                   e.currentTarget.style.border = "1.5px solid #c2410c";
                   e.currentTarget.style.boxShadow = "0 0 0 3px rgba(194,65,12,0.08)";
                 }}
                 onBlur={(e) => {
-                  if (!username) {
+                  if (!email) {
                     e.currentTarget.style.border = "1.5px solid #e7e5e4";
                     e.currentTarget.style.boxShadow = "none";
                   }

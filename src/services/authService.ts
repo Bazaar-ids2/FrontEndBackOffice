@@ -9,12 +9,22 @@ export interface AuthResponse {
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
+function createMockToken(email: string): string {
+  const header = btoa(JSON.stringify({ alg: "none", typ: "JWT" }));
+  const payload = btoa(JSON.stringify({ sub: email, email }));
+  return `${header}.${payload}.mock`;
+}
+
 export async function loginAdmin(credentials: LoginCredentials): Promise<AuthResponse> {
   const email = credentials.email.trim();
   const password = credentials.password.trim();
 
   if (!email || !password) {
     throw new Error("Completá todos los campos");
+  }
+
+  if (import.meta.env.DEV && email === "admin" && password === "admin") {
+    return { token: createMockToken(email) };
   }
 
   const res = await fetch(`${API_BASE}/auth/login`, {
