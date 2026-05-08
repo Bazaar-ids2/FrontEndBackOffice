@@ -1,60 +1,9 @@
-import {
-  useState,
-  useEffect,
-  useMemo,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
-import {
-  getProducts,
-  disableProduct,
-  enableProduct,
-} from "@/services/productsService";
+import { getProducts, disableProduct, enableProduct } from "@/services/productsService";
 import type { Product } from "@/services/productsService";
-
-const ArrowLeft = ({ className }: { className?: string }) => (
-  <svg
-    className={className}
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 16 16"
-    fill="none"
-  >
-    <path
-      d="M10 12L6 8L10 4"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const ArrowRight = ({ className }: { className?: string }) => (
-  <svg
-    className={className}
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 16 16"
-    fill="none"
-  >
-    <path
-      d="M6 4L10 8L6 12"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const TABLE_HEADERS = ["Nombre", "Vendedor", "Precio", "Estado", "Acción"];
-
-const MIN_ROWS_PER_PAGE = 11;
-const ESTIMATED_TABLE_HEADER_HEIGHT = 60;
-const ESTIMATED_ROW_HEIGHT = 42;
-const TABLE_TO_PAGINATION_GAP = 16;
-const BOTTOM_PADDING = 8;
+import { DevTag } from "@/components/DevTag";
 
 function buildPages(current: number, total: number): (number | "...")[] {
   if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
@@ -67,344 +16,253 @@ function getAction(estado: Product["estado"]): "Deshabilitar" | "Habilitar" {
   return estado === "Deshabilitado" ? "Habilitar" : "Deshabilitar";
 }
 
+function EstadoBadge({ estado }: { estado: Product["estado"] }) {
+  const active = estado !== "Deshabilitado";
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+      style={active ? { background: "#dcfce7", color: "#166534" } : { background: "#fee2e2", color: "#991b1b" }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: active ? "#16a34a" : "#dc2626" }} />
+      {estado}
+    </span>
+  );
+}
+
+const ROWS_PER_PAGE = 12;
+
 export const ProductosBackoffice = () => {
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(MIN_ROWS_PER_PAGE);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isToggling, setIsToggling] = useState(false);
-  const [pendingActionProduct, setPendingActionProduct] =
-    useState<Product | null>(null);
-  const tableWrapperRef = useRef<HTMLDivElement | null>(null);
-  const paginationRef = useRef<HTMLDivElement | null>(null);
-  const sampleRowRef = useRef<HTMLDivElement | null>(null);
+  const [pendingProduct, setPendingProduct] = useState<Product | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-
-    async function loadProducts() {
+    async function load() {
       try {
         setLoading(true);
         setError("");
-        const response = await getProducts();
-
-        if (!cancelled) {
-          setProducts(response.products);
-          setCurrentPage(1);
-        }
+        const res = await getProducts();
+        if (!cancelled) { setProducts(res.products); setCurrentPage(1); }
       } catch (err) {
         if (!cancelled) {
           setProducts([]);
-          const message =
-            err instanceof Error
-              ? err.message
-              : "No se pudieron cargar los productos";
-          setError(message);
+          setError(err instanceof Error ? err.message : "No se pudieron cargar los productos");
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
     }
-
-    void loadProducts();
-
-    return () => {
-      cancelled = true;
-    };
+    void load();
+    return () => { cancelled = true; };
   }, []);
 
-  useLayoutEffect(() => {
-    const updateRowsPerPage = () => {
-      const tableTop =
-        tableWrapperRef.current?.getBoundingClientRect().top ?? 0;
-      const paginationHeight = paginationRef.current?.offsetHeight ?? 48;
-      const rowHeight =
-        sampleRowRef.current?.getBoundingClientRect().height ??
-        ESTIMATED_ROW_HEIGHT;
+  const filtered = useMemo(() => {
+    const t = searchTerm.trim().toLowerCase();
+    if (!t) return products;
+    return products.filter(p => p.nombre.toLowerCase().includes(t) || p.vendedor.toLowerCase().includes(t));
+  }, [products, searchTerm]);
 
-      const availableForRows =
-        window.innerHeight -
-        tableTop -
-        paginationHeight -
-        TABLE_TO_PAGINATION_GAP -
-        BOTTOM_PADDING -
-        ESTIMATED_TABLE_HEADER_HEIGHT;
-
-      const nextRows = Math.max(
-        MIN_ROWS_PER_PAGE,
-        Math.floor(availableForRows / rowHeight),
-      );
-
-      setRowsPerPage(nextRows);
-    };
-
-    const rafId = window.requestAnimationFrame(updateRowsPerPage);
-    window.addEventListener("resize", updateRowsPerPage);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", updateRowsPerPage);
-    };
-  }, [products.length]);
-
-  const totalPages = Math.max(1, Math.ceil(products.length / rowsPerPage));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ROWS_PER_PAGE));
 
   useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
+    if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
 
-  const paginatedProducts = useMemo(
-    () =>
-      products.slice(
-        (currentPage - 1) * rowsPerPage,
-        currentPage * rowsPerPage,
-      ),
-    [products, currentPage, rowsPerPage],
+  const paginated = useMemo(
+    () => filtered.slice((currentPage - 1) * ROWS_PER_PAGE, currentPage * ROWS_PER_PAGE),
+    [filtered, currentPage],
   );
 
-  const openConfirmModal = (product: Product) => {
-    setPendingActionProduct(product);
-  };
-
-  const closeConfirmModal = () => {
-    setPendingActionProduct(null);
-  };
-
-  const confirmToggleStatus = async () => {
-    if (!pendingActionProduct) return;
-
+  const confirmToggle = async () => {
+    if (!pendingProduct) return;
     setIsToggling(true);
     setError("");
-
     try {
-      let nextEstado: Product["estado"];
-
-      if (getAction(pendingActionProduct.estado) === "Deshabilitar") {
-        nextEstado = await disableProduct(pendingActionProduct.id);
-      } else {
-        nextEstado = await enableProduct(pendingActionProduct.id);
-      }
-
-      setProducts((prevProducts) =>
-        prevProducts.map((product) => {
-          if (product.id !== pendingActionProduct.id) return product;
-
-          return {
-            ...product,
-            estado: nextEstado,
-          };
-        }),
-      );
-
-      closeConfirmModal();
+      const nextEstado = getAction(pendingProduct.estado) === "Deshabilitar"
+        ? await disableProduct(pendingProduct.id)
+        : await enableProduct(pendingProduct.id);
+      setProducts(prev => prev.map(p => p.id === pendingProduct.id ? { ...p, estado: nextEstado } : p));
+      setPendingProduct(null);
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "No se pudo cambiar el estado del producto";
-      setError(message);
+      setError(err instanceof Error ? err.message : "No se pudo cambiar el estado");
     } finally {
       setIsToggling(false);
     }
   };
 
-  const rows = Array.from(
-    { length: rowsPerPage },
-    (_, i) => paginatedProducts[i] ?? null,
-  );
-
   const pages = buildPages(currentPage, totalPages);
 
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-col min-h-screen bg-amber-50">
       <Header showNav />
 
-      <div className="flex-1 bg-amber-100 w-full px-1 md:px-0 pb-4">
+      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+        <DevTag label="Maquetado" className="mb-4" />
+        {/* ── Toolbar ──────────────────────────────────────────── */}
+        <div className="flex flex-wrap items-center gap-3 mb-5">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={e => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+              placeholder="Buscar producto o vendedor…"
+              className="h-9 w-full pl-9 pr-3 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 shadow-sm placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+            />
+          </div>
+          <span className="ml-auto text-xs text-stone-500 font-medium">
+            {filtered.length.toLocaleString("es-AR")} productos
+          </span>
+        </div>
+
+        {/* ── Error / Loading ───────────────────────────────────── */}
         {loading && (
-          <div className="w-full py-3 text-center text-stone-700 text-base">
+          <div className="bg-white rounded-xl border border-stone-200 shadow-sm p-12 text-center text-stone-500 text-sm">
             Cargando productos...
           </div>
         )}
-
-        {error && (
-          <div className="w-full py-3 text-center text-red-700 text-base">
-            {error}
-          </div>
+        {error && !loading && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm">{error}</div>
         )}
 
-        <div className="w-full" ref={tableWrapperRef}>
-          <div className="flex flex-col items-start w-full bg-[#363636] rounded overflow-hidden border border-solid border-[#5b5b5b]">
-            <div className="flex items-start self-stretch w-full">
-              {TABLE_HEADERS.map((header) => (
-                <div
-                  key={header}
-                  className="flex flex-col items-start flex-1 self-stretch grow bg-amber-500 border-t border-t-solid border-l border-l-solid border-[#5b5b5b]"
-                >
-                  <div className="flex items-start px-3 py-2.5 self-stretch w-full">
-                    <div className="flex-1 font-semibold text-black text-3xl text-center tracking-[0] leading-[40px]">
-                      {header}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {rows.map((row, idx) =>
-              row ? (
-                <div
-                  key={row.id}
-                  ref={idx === 0 ? sampleRowRef : null}
-                  className="flex items-start self-stretch w-full bg-white"
-                >
-                  <Cell>
-                    <Link
-                      to={`/products/${row.id}`}
-                      className="text-[#0800ff] underline hover:opacity-75 transition-opacity"
-                    >
-                      {row.nombre}
-                    </Link>
-                  </Cell>
-                  <Cell>{row.vendedor}</Cell>
-                  <Cell>{row.precio}</Cell>
-                  <Cell>{row.estado}</Cell>
-                  <div className="flex flex-col items-start flex-1 self-stretch grow border-t border-t-solid border-l border-l-solid border-[#5b5b5b] bg-white">
-                    <div className="flex items-start px-3 py-2.5 self-stretch w-full">
+        {/* ── Table ────────────────────────────────────────────── */}
+        {!loading && !error && (
+          <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-stone-200 bg-stone-50">
+                  {["Nombre", "Vendedor", "Precio", "Estado", "Acción"].map(h => (
+                    <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {paginated.map(row => (
+                  <tr key={row.id} className="hover:bg-amber-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <Link
+                        to={`/products/${row.id}`}
+                        className="font-medium text-orange-700 hover:text-orange-900 hover:underline transition-colors"
+                      >
+                        {row.nombre}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-stone-600">{row.vendedor}</td>
+                    <td className="px-4 py-3 text-stone-800 font-semibold tabular-nums">{row.precio}</td>
+                    <td className="px-4 py-3">
+                      <EstadoBadge estado={row.estado} />
+                    </td>
+                    <td className="px-4 py-3">
                       <button
-                        onClick={() => openConfirmModal(row)}
+                        onClick={() => setPendingProduct(row)}
                         disabled={isToggling}
-                        className="text-orange-900 text-[22px] text-center leading-[16.9px] underline flex-1 font-normal tracking-[0] cursor-pointer"
+                        className={`text-xs font-semibold px-3 py-1 rounded-lg border transition-colors disabled:opacity-50 ${
+                          getAction(row.estado) === "Deshabilitar"
+                            ? "border-red-200 text-red-700 hover:bg-red-50"
+                            : "border-green-200 text-green-700 hover:bg-green-50"
+                        }`}
                       >
                         {getAction(row.estado)}
                       </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <EmptyRow key={idx} />
-              ),
-            )}
+                    </td>
+                  </tr>
+                ))}
+                {paginated.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-stone-400 text-sm">
+                      No se encontraron productos
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
 
-        <div
-          ref={paginationRef}
-          className="inline-flex items-center gap-2 mt-4 justify-center w-full pb-2"
-        >
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="justify-center px-3 py-2 rounded-lg opacity-50 inline-flex items-center gap-2 disabled:cursor-not-allowed"
-          >
-            <ArrowLeft className="!relative !w-4 !h-4 text-[#757575]" />
-            <span className="text-[#757575] text-base whitespace-nowrap">
-              Anterior
-            </span>
-          </button>
-
-          <div className="inline-flex items-center gap-1">
-            {pages.map((page, idx) => (
+        {/* ── Pagination ───────────────────────────────────────── */}
+        {!loading && (
+          <div className="flex items-center justify-between mt-4 px-1">
+            <span className="text-xs text-stone-500">Página {currentPage} de {totalPages}</span>
+            <div className="flex items-center gap-1">
               <button
-                key={idx}
-                onClick={() => typeof page === "number" && setCurrentPage(page)}
-                className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-normal tracking-[0] leading-[normal] ${
-                  currentPage === page
-                    ? "bg-orange-700 text-white"
-                    : "text-[#1e1e1e] hover:bg-orange-100"
-                }`}
-                disabled={page === "..."}
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                {page}
+                <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
-            ))}
-          </div>
-
-          <button
-            onClick={() =>
-              setCurrentPage((p) => Math.min(totalPages, p + 1))
-            }
-            disabled={currentPage === totalPages}
-            className="justify-center px-3 py-2 rounded-lg inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span className="text-[#1e1e1e] text-base whitespace-nowrap">
-              Siguiente
-            </span>
-            <ArrowRight className="!relative !w-4 !h-4 text-[#1e1e1e]" />
-          </button>
-        </div>
-
-        {pendingActionProduct && (
-          <div className="fixed inset-0 z-50 bg-[rgba(0,0,0,0.35)] flex items-center justify-center px-4">
-            <div className="w-full max-w-md bg-[#f5ebc1] rounded-2xl border border-[#e6d6a8] px-4 py-[18px]">
-              <h2 className="text-stone-900 text-xl font-bold leading-7">
-                {getAction(pendingActionProduct.estado) === "Deshabilitar"
-                  ? "¿Deshabilitar producto?"
-                  : "¿Habilitar producto?"}
-              </h2>
-              <p className="text-stone-600 text-[13px] leading-[19px] mt-1.5">
-                {getAction(pendingActionProduct.estado) === "Deshabilitar"
-                  ? "Confirmá esta acción sólo si querés ocultar el producto de la app"
-                  : "Confirmá esta acción sólo si querés volver a mostrar el producto en la app"}
-              </p>
-
-              <div className="flex gap-2.5 mt-4">
+              {pages.map((page, idx) => (
                 <button
-                  onClick={closeConfirmModal}
-                  disabled={isToggling}
-                  className="flex-1 h-[46px] rounded-[10px] border border-[#c2410c] bg-[#f5ebc1] flex items-center justify-center"
+                  key={idx}
+                  onClick={() => typeof page === "number" && setCurrentPage(page)}
+                  disabled={page === "..."}
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm transition-colors ${
+                    currentPage === page
+                      ? "bg-orange-700 text-white font-semibold"
+                      : page === "..."
+                        ? "text-stone-400 cursor-default"
+                        : "text-stone-600 hover:bg-stone-100 border border-stone-200"
+                  }`}
                 >
-                  <span className="text-stone-900 text-sm font-medium">
-                    Todavía no
-                  </span>
+                  {page}
                 </button>
-
-                <button
-                  onClick={() => void confirmToggleStatus()}
-                  disabled={isToggling}
-                  className="flex-1 h-[46px] rounded-[10px] bg-[#c2410c] flex items-center justify-center"
-                >
-                  <span className="text-white text-sm font-bold">
-                    {isToggling ? "Confirmando..." : "Sí, confirmar"}
-                  </span>
-                </button>
-              </div>
+              ))}
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </button>
             </div>
           </div>
         )}
       </div>
-    </div>
-  );
-};
 
-function Cell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-start relative flex-1 self-stretch grow border-t border-t-solid border-l border-l-solid border-[#5b5b5b] bg-[#ffffff01]">
-      <div className="flex items-start px-3 py-2.5 relative self-stretch w-full flex-[0_0_auto]">
-        <div className="text-black text-sm leading-[18px] relative flex-1 mt-[-1.00px] font-normal tracking-[0]">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EmptyRow() {
-  return (
-    <div className="flex items-start relative self-stretch w-full flex-[0_0_auto] bg-white">
-      {[0, 1, 2, 3, 4].map((colIdx) => (
-        <div
-          key={colIdx}
-          className="flex flex-col items-start relative flex-1 self-stretch grow border-t border-t-solid border-l border-l-solid border-[#5b5b5b] bg-[#ffffff01]"
-        >
-          <div className="flex items-start px-3 py-2.5 relative self-stretch w-full flex-[0_0_auto]">
-            <div className="text-white text-xs leading-[15.6px] relative flex-1 mt-[-1.00px] font-normal tracking-[0]">
-              &nbsp;
+      {/* ── Confirm modal ────────────────────────────────────────── */}
+      {pendingProduct && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm">
+            <h2 className="text-stone-900 text-lg font-bold mb-1">
+              {getAction(pendingProduct.estado) === "Deshabilitar" ? "¿Deshabilitar producto?" : "¿Habilitar producto?"}
+            </h2>
+            <p className="text-stone-500 text-sm mb-5">
+              {getAction(pendingProduct.estado) === "Deshabilitar"
+                ? `"${pendingProduct.nombre}" dejará de aparecer en la app.`
+                : `"${pendingProduct.nombre}" volverá a estar visible en la app.`}
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPendingProduct(null)}
+                disabled={isToggling}
+                className="flex-1 h-10 rounded-xl border border-stone-300 text-stone-700 text-sm font-medium hover:bg-stone-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={() => void confirmToggle()}
+                disabled={isToggling}
+                className={`flex-1 h-10 rounded-xl text-white text-sm font-semibold transition-colors ${
+                  getAction(pendingProduct.estado) === "Deshabilitar"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-green-600 hover:bg-green-700"
+                }`}
+              >
+                {isToggling ? "Confirmando…" : "Sí, confirmar"}
+              </button>
             </div>
           </div>
         </div>
-      ))}
+      )}
     </div>
   );
-}
+};

@@ -7,6 +7,8 @@ export interface AuthResponse {
   token: string;
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
+
 export async function loginAdmin(credentials: LoginCredentials): Promise<AuthResponse> {
   const email = credentials.email.trim();
   const password = credentials.password.trim();
@@ -15,9 +17,42 @@ export async function loginAdmin(credentials: LoginCredentials): Promise<AuthRes
     throw new Error("Completá todos los campos");
   }
 
-  // Mock de autenticación: permite ingresar con cualquier email/contraseña.
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!res.ok) {
+    let errMsg = "Usuario o contraseña incorrectos";
+    try {
+      const errJson = await res.json();
+      if (errJson.detail && Array.isArray(errJson.detail)) {
+        errMsg = errJson.detail.map((d: any) => d.msg).join(", ");
+      } else if (errJson.message || errJson.detail) {
+        errMsg = errJson.message || errJson.detail;
+      }
+    } catch (e) {
+      // Si no es JSON, mantenemos el mensaje por defecto
+    }
+
+    if (typeof errMsg === "string" && (errMsg.toLowerCase().includes("block") || errMsg.toLowerCase().includes("suspend"))) {
+      errMsg = "Tu cuenta se encuentra suspendida. Contacta a soporte.";
+    }
+
+    throw new Error(errMsg);
+  }
+
+  const data = await res.json();
+
+  if (!data.access_token) {
+    throw new Error("Respuesta inválida del servidor");
+  }
+
   return {
-    token: `mock-admin-token-${Date.now()}`,
+    token: data.access_token,
   };
 }
 
@@ -35,4 +70,17 @@ export function clearToken(): void {
 
 export function isAuthenticated(): boolean {
   return getToken() !== null;
+}
+
+export function getCurrentUserEmail(): string | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const payloadBase64 = token.split(".")[1];
+    const decodedJson = atob(payloadBase64.replace(/-/g, "+").replace(/_/g, "/"));
+    const payload = JSON.parse(decodedJson);
+    return payload.sub || payload.email || null;
+  } catch (e) {
+    return null;
+  }
 }

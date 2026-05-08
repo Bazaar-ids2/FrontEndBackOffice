@@ -1,131 +1,16 @@
-import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
+import { getOrders, Order, OrderStatus } from "@/services/ordersService";
 
-// APIs deshabilitadas temporalmente porque no existen en este entorno.
-// import { getOrders } from "@/services/ordersService";
-// import type { Order, OrderStatus } from "@/services/ordersService";
-
-const ArrowLeft = ({ className }: { className?: string }) => (
-  <svg
-    className={className}
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 16 16"
-    fill="none"
-  >
-    <path
-      d="M10 12L6 8L10 4"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const ArrowRight = ({ className }: { className?: string }) => (
-  <svg
-    className={className}
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 16 16"
-    fill="none"
-  >
-    <path
-      d="M6 4L10 8L6 12"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const TABLE_HEADERS = ["ID", "Comprador", "Fecha", "Estado", "Monto total"];
-
-type OrderStatus =
-  | "Pendiente de pago"
-  | "Confirmada"
-  | "En preparación"
-  | "Enviada"
-  | "Entregada"
-  | "Pago rechazado"
-  | "Cancelada"
-  | "Reembolso en proceso"
-  | "Reembolso completado";
-
-type Order = {
-  id: string;
-  comprador: string;
-  fecha: string;
-  estado: OrderStatus;
-  monto: string;
-};
-
+// ─── Constants & Utils ────────────────────────────────────────────────────────
 const ORDER_STATES: OrderStatus[] = [
-  "Pendiente de pago",
-  "Confirmada",
-  "En preparación",
-  "Enviada",
-  "Entregada",
-  "Pago rechazado",
-  "Cancelada",
-  "Reembolso en proceso",
-  "Reembolso completado",
+  "Pendiente de pago", "Confirmada", "En preparación", "Enviada",
+  "Entregada", "Pago rechazado", "Cancelada",
+  "Reembolso en proceso", "Reembolso completado",
 ];
 
-const MIN_ROWS_PER_PAGE = 11;
-const ESTIMATED_TABLE_HEADER_HEIGHT = 60;
-const ESTIMATED_ROW_HEIGHT = 42;
-const TABLE_TO_PAGINATION_GAP = 16;
-const BOTTOM_PADDING = 8;
-const MOCK_ORDER_DETAIL_ID = "SAK-3251";
-
-const IMAGE_BASE_ORDERS: Order[] = [
-  {
-    id: "SAK-3251",
-    comprador: "juangomez81@gmail.com",
-    fecha: "21/05/2026",
-    estado: "Cancelada",
-    monto: "$649.194,23",
-  },
-  {
-    id: "GAT-7285",
-    comprador: "luciaperez12@gmail.com",
-    fecha: "19/06/2026",
-    estado: "Pendiente de pago",
-    monto: "$21.019,01",
-  },
-  {
-    id: "OKD-5195",
-    comprador: "adminbazaar@gmail.com",
-    fecha: "07/04/2026",
-    estado: "Entregada",
-    monto: "$61.913",
-  },
-];
-
-const TOTAL_MOCK_ORDERS = 742;
-
-const MOCK_ORDERS: Order[] = [
-  ...IMAGE_BASE_ORDERS,
-  ...Array.from(
-    { length: TOTAL_MOCK_ORDERS - IMAGE_BASE_ORDERS.length },
-    (_, idx) => {
-      const index = idx + 4;
-      const day = String((idx % 28) + 1).padStart(2, "0");
-      const month = String((idx % 12) + 1).padStart(2, "0");
-      const estado =
-        ORDER_STATES[idx % ORDER_STATES.length] ?? "Pendiente de pago";
-      return {
-        id: `ORD-${String(index).padStart(4, "0")}`,
-        comprador: `comprador${index}@gmail.com`,
-        fecha: `${day}/${month}/2026`,
-        estado,
-        monto: `$${(index * 10371).toLocaleString("es-AR")}`,
-      };
-    },
-  ),
-];
+const ROWS_PER_PAGE = 12;
 
 function buildPages(current: number, total: number): (number | "...")[] {
   if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
@@ -134,311 +19,227 @@ function buildPages(current: number, total: number): (number | "...")[] {
   return [1, "...", current - 1, current, current + 1, "...", total];
 }
 
+// ─── Status badge ─────────────────────────────────────────────────────────────
+const STATUS_STYLES: Record<OrderStatus, { bg: string; text: string; dot: string }> = {
+  "Pendiente de pago":   { bg: "#fef9c3", text: "#713f12", dot: "#eab308" },
+  "Confirmada":          { bg: "#dcfce7", text: "#14532d", dot: "#16a34a" },
+  "En preparación":      { bg: "#ffedd5", text: "#7c2d12", dot: "#ea580c" },
+  "Enviada":             { bg: "#dbeafe", text: "#1e3a8a", dot: "#2563eb" },
+  "Entregada":           { bg: "#dcfce7", text: "#14532d", dot: "#16a34a" },
+  "Pago rechazado":      { bg: "#fee2e2", text: "#7f1d1d", dot: "#dc2626" },
+  "Cancelada":           { bg: "#fee2e2", text: "#7f1d1d", dot: "#dc2626" },
+  "Reembolso en proceso":{ bg: "#f3e8ff", text: "#4a1d96", dot: "#7c3aed" },
+  "Reembolso completado":{ bg: "#f1f5f9", text: "#475569", dot: "#94a3b8" },
+};
+
+function OrderStatusBadge({ estado }: { estado: OrderStatus }) {
+  const s = STATUS_STYLES[estado] ?? { bg: "#f1f5f9", text: "#475569", dot: "#94a3b8" };
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap"
+      style={{ background: s.bg, color: s.text }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: s.dot }} />
+      {estado}
+    </span>
+  );
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
 export const OrdenesBackoffice = () => {
   const navigate = useNavigate();
-  const [rowsPerPage, setRowsPerPage] = useState(MIN_ROWS_PER_PAGE);
-  const [filterEstado, setFilterEstado] = useState("");
+  
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [filterEstado, setFilterEstado] = useState<OrderStatus | "">("");
   const [searchId, setSearchId] = useState("");
+  
   const [currentPage, setCurrentPage] = useState(1);
-  const [orders] = useState<Order[]>(MOCK_ORDERS);
-  const tableWrapperRef = useRef<HTMLDivElement | null>(null);
-  const paginationRef = useRef<HTMLDivElement | null>(null);
-  const sampleRowRef = useRef<HTMLDivElement | null>(null);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalOrders, setTotalOrders] = useState(0);
+  
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  /*
-  Código de API comentado por backend inexistente:
+  // Load orders from backend
   useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
+    let mounted = true;
+    const fetchOrders = async () => {
+      setLoading(true);
+      setError("");
       try {
-        const res = await getOrders({
+        const response = await getOrders({
           page: currentPage,
-          limit: rowsPerPage,
-          estado: filterEstado,
+          limit: ROWS_PER_PAGE,
+          estado: filterEstado || undefined,
         });
-        if (!cancelled) {
-          setOrders(res.orders);
+        
+        if (mounted) {
+          setOrders(response.orders);
+          setTotalPages(response.totalPages);
+          setTotalOrders(response.total);
+          
+          // Fallback if backend doesn't support pagination properly
+          if (response.totalPages === 0 && response.orders.length > 0) {
+            setTotalPages(1);
+          }
         }
-      } catch {
-        if (!cancelled) setError("Error al cargar órdenes");
+      } catch (err) {
+        if (mounted) setError(err instanceof Error ? err.message : "Error al cargar órdenes");
+      } finally {
+        if (mounted) setLoading(false);
       }
     };
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentPage, filterEstado, rowsPerPage]);
-  */
-
-  useLayoutEffect(() => {
-    const updateRowsPerPage = () => {
-      const tableTop =
-        tableWrapperRef.current?.getBoundingClientRect().top ?? 0;
-      const paginationHeight = paginationRef.current?.offsetHeight ?? 48;
-      const rowHeight =
-        sampleRowRef.current?.getBoundingClientRect().height ??
-        ESTIMATED_ROW_HEIGHT;
-
-      const availableForRows =
-        window.innerHeight -
-        tableTop -
-        paginationHeight -
-        TABLE_TO_PAGINATION_GAP -
-        BOTTOM_PADDING -
-        ESTIMATED_TABLE_HEADER_HEIGHT;
-
-      const nextRows = Math.max(
-        MIN_ROWS_PER_PAGE,
-        Math.floor(availableForRows / rowHeight),
-      );
-
-      setRowsPerPage(nextRows);
-    };
-
-    const rafId = window.requestAnimationFrame(updateRowsPerPage);
-    window.addEventListener("resize", updateRowsPerPage);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", updateRowsPerPage);
-    };
-  }, [orders.length]);
-
-  const handleFilterChange = (estado: string) => {
-    setFilterEstado(estado);
-    setCurrentPage(1);
-  };
-
-  const handleVerDetalle = () => {
-    if (!searchId.trim()) return;
-    navigate(`/orders/${MOCK_ORDER_DETAIL_ID}`);
-  };
-
-  const handleOpenMockDetail = () => {
-    navigate(`/orders/${MOCK_ORDER_DETAIL_ID}`);
-  };
-
-  const filteredOrders = useMemo(() => {
-    if (!filterEstado) return orders;
-    return orders.filter((order) => order.estado === filterEstado);
-  }, [orders, filterEstado]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / rowsPerPage));
-
-  useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [currentPage, totalPages]);
-
-  const paginatedOrders = filteredOrders.slice(
-    (currentPage - 1) * rowsPerPage,
-    currentPage * rowsPerPage,
-  );
-
-  const rows = Array.from(
-    { length: rowsPerPage },
-    (_, i) => paginatedOrders[i] ?? null,
-  );
+    fetchOrders();
+    return () => { mounted = false; };
+  }, [currentPage, filterEstado]);
 
   const pages = buildPages(currentPage, totalPages);
 
+  const handleVerDetalle = () => {
+    if (!searchId.trim()) return;
+    navigate(`/orders/${searchId.trim()}`);
+  };
+
   return (
-    <div className="flex flex-col min-h-screen bg-white">
+    <div className="flex flex-col min-h-screen bg-amber-50">
       <Header showNav />
 
-      <div className="flex-1 bg-amber-100 w-full px-1 md:px-0 pb-4">
-        <div className="w-full px-4 pt-5 pb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex w-44 items-center bg-white rounded-lg border border-solid border-[#cac4d0]">
-            <div className="inline-flex h-8 items-center justify-between gap-2 px-4 py-1.5 relative flex-1">
-              <select
-                value={filterEstado}
-                onChange={(e) => handleFilterChange(e.target.value)}
-                className="relative flex items-center w-full font-semibold text-[#757575] text-[13px] tracking-[0] leading-[normal] bg-transparent border-none outline-none cursor-pointer appearance-none"
-              >
-                <option value="">Filtrar estado</option>
-                {ORDER_STATES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <svg
-                className="w-4 h-4 text-[#757575] pointer-events-none flex-shrink-0"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative flex w-[158px] h-[34px] items-center bg-[#ece6f0] rounded-[28px] overflow-hidden border border-solid border-black">
-              <div className="flex items-center p-1 flex-1 self-stretch grow">
-                <div className="flex items-center gap-2.5 px-5 py-0 flex-1 self-stretch grow rounded-[1px]">
-                  <input
-                    type="text"
-                    value={searchId}
-                    onChange={(e) => setSearchId(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleVerDetalle()}
-                    placeholder="Ingresar ID"
-                    className="relative flex items-center w-full font-normal text-[#49454f] text-[13px] tracking-[0] leading-[normal] bg-transparent border-none outline-none placeholder-[#49454f]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={handleVerDetalle}
-              disabled={!searchId.trim()}
-              className="h-8 px-7 flex items-center justify-center bg-[#c2410c] rounded-md opacity-100 transition-colors hover:bg-[#9a3412] disabled:opacity-60 disabled:cursor-not-allowed"
+      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+        {/* ── Toolbar ──────────────────────────────────────────── */}
+        <div className="flex flex-wrap items-center gap-3 mb-5">
+          {/* Estado filter */}
+          <div className="relative">
+            <select
+              value={filterEstado}
+              onChange={e => { setFilterEstado(e.target.value as OrderStatus | ""); setCurrentPage(1); }}
+              className="h-9 pl-3 pr-8 rounded-lg border border-stone-300 bg-white text-sm text-stone-700 font-medium shadow-sm cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
             >
-              <span className="font-bold text-white text-xs tracking-[0] leading-[normal]">
-                Ver detalle
-              </span>
-            </button>
+              <option value="">Todos los estados</option>
+              {ORDER_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <svg className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-stone-500" viewBox="0 0 16 16" fill="none">
+              <path d="M4.5 6.5L8 10L11.5 6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
           </div>
+
+          {/* ID search */}
+          <div className="relative">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+            </svg>
+            <input
+              type="text"
+              value={searchId}
+              onChange={e => setSearchId(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleVerDetalle()}
+              placeholder="Buscar por ID…"
+              className="h-9 pl-9 pr-3 w-44 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 shadow-sm placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+            />
+          </div>
+          <button
+            onClick={handleVerDetalle}
+            disabled={!searchId.trim()}
+            className="h-9 px-4 rounded-lg bg-orange-700 text-white text-sm font-semibold hover:bg-orange-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+          >
+            Ver detalle
+          </button>
+
+          <span className="ml-auto text-xs text-stone-500 font-medium">
+            {totalOrders.toLocaleString("es-AR")} órdenes
+          </span>
         </div>
 
-        <div className="w-full" ref={tableWrapperRef}>
-          <div className="flex flex-col items-start w-full bg-[#363636] rounded overflow-hidden border border-solid border-[#5b5b5b]">
-            <div className="flex items-start self-stretch w-full">
-              {TABLE_HEADERS.map((header) => (
-                <div
-                  key={header}
-                  className="flex flex-col items-start flex-1 self-stretch grow bg-amber-500 border-t border-t-solid border-l border-l-solid border-[#5b5b5b]"
-                >
-                  <div className="flex items-start px-3 py-2.5 self-stretch w-full">
-                    <div className="flex-1 font-semibold text-black text-3xl text-center tracking-[0] leading-[40px]">
-                      {header}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {rows.map((row, idx) =>
-                row ? (
-                  <div
-                    key={row.id}
-                    ref={idx === 0 ? sampleRowRef : null}
-                    className="self-stretch w-full bg-white flex items-start"
-                  >
-                    <Cell>
+        {/* ── Table ────────────────────────────────────────────── */}
+        {loading ? (
+          <div className="bg-white rounded-xl border border-stone-200 shadow-sm p-12 text-center text-stone-500 text-sm">
+            Cargando órdenes...
+          </div>
+        ) : error ? (
+          <div className="bg-red-50 rounded-xl border border-red-200 p-6 text-center text-red-600 text-sm font-medium">
+            {error}
+          </div>
+        ) : (
+          <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-stone-200 bg-stone-50">
+                  {["ID", "Comprador", "Fecha", "Estado", "Monto total"].map(h => (
+                    <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-stone-500 uppercase tracking-wide whitespace-nowrap">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {orders.map(row => (
+                  <tr key={row.id} className="hover:bg-amber-50 transition-colors">
+                    <td className="px-4 py-3">
                       <button
-                        type="button"
-                        onClick={handleOpenMockDetail}
-                        className="text-[#0800ff] underline hover:opacity-75 transition-opacity"
+                        onClick={() => navigate(`/orders/${row.id}`)}
+                        className="font-mono text-xs font-semibold text-orange-700 hover:text-orange-900 hover:underline transition-colors"
                       >
                         {row.id}
                       </button>
-                    </Cell>
-                    <Cell>{row.comprador}</Cell>
-                    <Cell>{row.fecha}</Cell>
-                    <Cell>{row.estado}</Cell>
-                    <div className="flex flex-col items-start flex-1 self-stretch grow border-t border-t-solid border-l border-l-solid border-[#5b5b5b] bg-white">
-                      <div className="flex items-start px-3 py-2.5 self-stretch w-full">
-                        <div className="text-black text-sm leading-[18px] flex-1 font-normal tracking-[0]">
-                          {row.monto}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <EmptyRow key={idx} />
-                ),
-              )}
+                    </td>
+                    <td className="px-4 py-3 text-stone-600 font-mono text-xs">{row.comprador}</td>
+                    <td className="px-4 py-3 text-stone-500 tabular-nums">{row.fecha}</td>
+                    <td className="px-4 py-3">
+                      <OrderStatusBadge estado={row.estado} />
+                    </td>
+                    <td className="px-4 py-3 text-stone-800 font-semibold tabular-nums">{row.monto}</td>
+                  </tr>
+                ))}
+                {orders.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-12 text-center text-stone-400 text-sm">
+                      No se encontraron órdenes
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
+        )}
 
-        <div
-          ref={paginationRef}
-          className="inline-flex items-center gap-2 mt-4 justify-center w-full pb-2"
-        >
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="justify-center px-3 py-2 rounded-lg opacity-50 inline-flex items-center gap-2 disabled:cursor-not-allowed"
-          >
-            <ArrowLeft className="!relative !w-4 !h-4 text-[#757575]" />
-            <span className="text-[#757575] text-base whitespace-nowrap">
-              Anterior
-            </span>
-          </button>
-
-          <div className="inline-flex items-center gap-1">
-            {pages.map((page, idx) => (
+        {/* ── Pagination ───────────────────────────────────────── */}
+        {!loading && !error && (
+          <div className="flex items-center justify-between mt-4 px-1">
+            <span className="text-xs text-stone-500">Página {currentPage} de {totalPages || 1}</span>
+            <div className="flex items-center gap-1">
               <button
-                key={idx}
-                onClick={() =>
-                  typeof page === "number" && setCurrentPage(page)
-                }
-                className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-normal tracking-[0] leading-[normal] ${
-                  currentPage === page
-                    ? "bg-orange-700 text-white"
-                    : page === "..."
-                      ? "text-[#1e1e1e] cursor-default hover:bg-transparent"
-                      : "text-[#1e1e1e] hover:bg-orange-100 cursor-pointer"
-                }`}
-                disabled={page === "..."}
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                {page}
+                <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
               </button>
-            ))}
+              {pages.map((page, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => typeof page === "number" && setCurrentPage(page)}
+                  disabled={page === "..."}
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg text-sm transition-colors ${
+                    currentPage === page
+                      ? "bg-orange-700 text-white font-semibold"
+                      : page === "..."
+                        ? "text-stone-400 cursor-default"
+                        : "text-stone-600 hover:bg-stone-100 border border-stone-200"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages || totalPages === 0}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none"><path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </button>
+            </div>
           </div>
-
-          <button
-            onClick={() =>
-              setCurrentPage((p) => Math.min(totalPages, p + 1))
-            }
-            disabled={currentPage === totalPages}
-            className="justify-center px-3 py-2 rounded-lg inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span className="text-[#1e1e1e] text-base whitespace-nowrap">
-              Siguiente
-            </span>
-            <ArrowRight className="!relative !w-4 !h-4 text-[#1e1e1e]" />
-          </button>
-        </div>
+        )}
       </div>
     </div>
   );
 };
-
-function Cell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-start relative flex-1 self-stretch grow border-t border-t-solid border-l border-l-solid border-[#5b5b5b] bg-[#ffffff01]">
-      <div className="flex items-start px-3 py-2.5 relative self-stretch w-full flex-[0_0_auto]">
-        <div className="text-black text-sm leading-[18px] relative flex-1 mt-[-1.00px] font-normal tracking-[0]">
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EmptyRow() {
-  return (
-    <div className="relative self-stretch w-full flex-[0_0_auto] bg-white flex items-start">
-      {[0, 1, 2, 3, 4].map((colIdx) => (
-        <div
-          key={colIdx}
-          className="flex flex-col items-start relative flex-1 self-stretch grow border-t border-t-solid border-l border-l-solid border-[#5b5b5b] bg-[#ffffff01]"
-        >
-          <div className="flex items-start px-3 py-2.5 relative self-stretch w-full flex-[0_0_auto]">
-            <div className="text-white text-xs leading-[15.6px] relative flex-1 mt-[-1.00px] font-normal tracking-[0]">
-              &nbsp;
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
