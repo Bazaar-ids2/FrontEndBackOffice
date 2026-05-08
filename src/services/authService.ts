@@ -7,24 +7,47 @@ export interface AuthResponse {
   token: string;
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
+
 export async function loginAdmin(credentials: LoginCredentials): Promise<AuthResponse> {
-  const username = credentials.email.trim();
+  const email = credentials.email.trim();
   const password = credentials.password.trim();
 
-  if (!username || !password) {
+  if (!email || !password) {
     throw new Error("Completá todos los campos");
   }
 
-  // Credenciales hardcodeadas de administrador
-  if (username !== "admin" || password !== "admin") {
-    // Simula latencia de red
-    await new Promise((r) => setTimeout(r, 600));
-    throw new Error("Usuario o contraseña incorrectos");
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!res.ok) {
+    let errMsg = "Usuario o contraseña incorrectos";
+    try {
+      const errJson = await res.json();
+      if (errJson.detail && Array.isArray(errJson.detail)) {
+        errMsg = errJson.detail.map((d: any) => d.msg).join(", ");
+      } else if (errJson.message || errJson.detail) {
+        errMsg = errJson.message || errJson.detail;
+      }
+    } catch (e) {
+      // Si no es JSON, mantenemos el mensaje por defecto
+    }
+    throw new Error(errMsg);
   }
 
-  await new Promise((r) => setTimeout(r, 600));
+  const data = await res.json();
+
+  if (!data.access_token) {
+    throw new Error("Respuesta inválida del servidor");
+  }
+
   return {
-    token: `mock-admin-token-${Date.now()}`,
+    token: data.access_token,
   };
 }
 

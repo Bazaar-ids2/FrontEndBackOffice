@@ -47,8 +47,10 @@ export async function getUsers(): Promise<User[]> {
     headers: authHeaders(),
   });
 
-  if (!res.ok) throw new Error("Error al obtener usuarios");
-  
+  if (!res.ok) {
+    throw new Error("Error al obtener usuarios");
+  }
+
   const data: BackendUser[] = await res.json();
   return data.map(mapBackendUserToFront);
 }
