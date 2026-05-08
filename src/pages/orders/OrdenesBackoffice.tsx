@@ -367,8 +367,8 @@ export const OrdenesBackoffice = () => {
             disabled={currentPage === 1}
             className="justify-center px-3 py-2 rounded-lg opacity-50 inline-flex items-center gap-2 disabled:cursor-not-allowed"
           >
-            <ArrowLeft className="!relative !w-4 !h-4 text-orange-400" />
-            <span className="text-orange-400 text-base whitespace-nowrap">
+            <ArrowLeft className="!relative !w-4 !h-4 text-[#757575]" />
+            <span className="text-[#757575] text-base whitespace-nowrap">
               Anterior
             </span>
           </button>
@@ -382,10 +382,10 @@ export const OrdenesBackoffice = () => {
                 }
                 className={`w-8 h-8 flex items-center justify-center rounded-full text-sm font-normal tracking-[0] leading-[normal] ${
                   currentPage === page
-                    ? "bg-orange-600 text-white"
+                    ? "bg-orange-700 text-white"
                     : page === "..."
-                      ? "text-orange-300 cursor-default hover:bg-transparent"
-                      : "text-orange-300 hover:bg-orange-900/40 cursor-pointer"
+                      ? "text-[#1e1e1e] cursor-default hover:bg-transparent"
+                      : "text-[#1e1e1e] hover:bg-orange-100 cursor-pointer"
                 }`}
                 disabled={page === "..."}
               >
@@ -401,10 +401,10 @@ export const OrdenesBackoffice = () => {
             disabled={currentPage === totalPages}
             className="justify-center px-3 py-2 rounded-lg inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="text-orange-400 text-base whitespace-nowrap">
+            <span className="text-[#757575] text-base whitespace-nowrap">
               Siguiente
             </span>
-            <ArrowRight className="!relative !w-4 !h-4 text-orange-400" />
+            <ArrowRight className="!relative !w-4 !h-4 text-[#757575]" />
           </button>
         </div>
       </div>

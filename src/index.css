@@ -8,8 +8,6 @@
     font-family: "Inter", Helvetica, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background: #0f0f0f;
-    color: #ffffff;
   }
 
   #root {
@@ -29,14 +27,14 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(0,0,0,0.04);
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(234, 88, 12, 0.4);
+    background: rgba(194, 88, 12, 0.35);
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(234, 88, 12, 0.7);
+    background: rgba(194, 65, 12, 0.6);
   }
 }
 
