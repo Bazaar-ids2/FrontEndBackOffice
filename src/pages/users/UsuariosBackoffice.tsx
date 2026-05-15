@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import { Header } from "@/components/layout/Header";
 import {
   getUsers,
@@ -10,7 +10,58 @@ import {
 } from "@/services/usersService";
 import { getCurrentUserEmail } from "@/services/authService";
 
-// ─── Constants & Utils ────────────────────────────────────────────────────────
+// ─── Toast ────────────────────────────────────────────────────────────────────
+type ToastType = "success" | "error";
+interface Toast { id: number; message: string; type: ToastType; }
+
+function ToastNotification({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDismiss, 4000);
+    return () => clearTimeout(t);
+  }, [onDismiss]);
+
+  const isSuccess = toast.type === "success";
+  return (
+    <div
+      className="fixed bottom-6 left-1/2 z-[100] px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 min-w-[300px] max-w-[420px]"
+      style={{
+        transform: "translateX(-50%)",
+        background: isSuccess ? "#166534" : "#991b1b",
+        color: "#fff",
+        animation: "slideUpToast 0.35s cubic-bezier(0.34,1.56,0.64,1) both",
+      }}
+    >
+      <style>{`
+        @keyframes slideUpToast {
+          from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+          to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+      `}</style>
+      <span className="flex-shrink-0">
+        {isSuccess ? (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        ) : (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        )}
+      </span>
+      <span className="text-sm font-medium leading-snug flex-1">{toast.message}</span>
+      <button
+        onClick={onDismiss}
+        className="flex-shrink-0 opacity-70 hover:opacity-100 transition-opacity ml-1"
+        aria-label="Cerrar"
+      >
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 const ROWS_PER_PAGE = 12;
 
 function buildPages(current: number, total: number): (number | "...")[] {
@@ -88,6 +139,11 @@ export const UsuariosBackoffice = () => {
     type: "block" | "unblock" | "promote" | "demote";
   } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
+
+  const showToast = useCallback((message: string, type: ToastType) => {
+    setToast({ id: Date.now(), message, type });
+  }, []);
 
   // Load users from backend
   useEffect(() => {
@@ -133,19 +189,32 @@ export const UsuariosBackoffice = () => {
   const confirmAction = async () => {
     if (!pendingAction) return;
     setActionLoading(true);
+    const { user, type } = pendingAction;
+    const labels: Record<typeof type, { ok: string; err: string }> = {
+      block:   { ok: `"${user.nombre}" fue bloqueado correctamente.`,        err: `No se pudo bloquear a "${user.nombre}".` },
+      unblock: { ok: `"${user.nombre}" fue desbloqueado correctamente.`,     err: `No se pudo desbloquear a "${user.nombre}".` },
+      promote: { ok: `"${user.nombre}" ahora es Administrador.`,             err: `No se pudo promover a "${user.nombre}".` },
+      demote:  { ok: `"${user.nombre}" ya no tiene permisos de Admin.`,      err: `No se pudo quitar permisos a "${user.nombre}".` },
+    };
     try {
       let updatedUser: User;
-      const { user, type } = pendingAction;
-      
       if (type === "block")   updatedUser = await blockUser(user.id);
-      if (type === "unblock") updatedUser = await unblockUser(user.id);
-      if (type === "promote") updatedUser = await promoteUser(user.id);
-      if (type === "demote")  updatedUser = await demoteUser(user.id);
+      else if (type === "unblock") updatedUser = await unblockUser(user.id);
+      else if (type === "promote") updatedUser = await promoteUser(user.id);
+      else                         updatedUser = await demoteUser(user.id);
 
-      // We update the local state with the returned user directly
-      setUsers(prev => prev.map(u => u.id === user.id ? updatedUser! : u));
+      // Si el backend devuelve datos útiles los usamos; si no (204), recargamos
+      if (updatedUser.email) {
+        setUsers(prev => prev.map(u => u.id === user.id ? updatedUser : u));
+      } else {
+        // El endpoint respondió 204 — refrescamos la lista completa
+        const fresh = await getUsers();
+        setUsers(fresh);
+      }
+      showToast(labels[type].ok, "success");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Hubo un error al ejecutar la acción.");
+      const msg = err instanceof Error ? err.message : labels[type].err;
+      showToast(msg, "error");
     } finally {
       setActionLoading(false);
       setPendingAction(null);
@@ -385,6 +454,14 @@ export const UsuariosBackoffice = () => {
             </div>
           </div>
         </div>
+      )}
+      {/* ── Toast ────────────────────────────────────────────────── */}
+      {toast && (
+        <ToastNotification
+          key={toast.id}
+          toast={toast}
+          onDismiss={() => setToast(null)}
+        />
       )}
     </div>
   );

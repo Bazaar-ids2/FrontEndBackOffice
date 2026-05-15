@@ -1,15 +1,25 @@
-import { getToken } from "@/services/authService";
+import { getToken, getCurrentUserId } from "@/services/authService";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 function authHeaders(): Record<string, string> {
   const token = getToken();
-  return {
-    "Content-Type": "application/json",
-    // Para simplificar, enviamos el x-user-id como "1" para evitar errores si el token es muy largo o no numérico.
-    // Opcionalmente se puede enviar el token real si el backend lo permite como string arbitrario.
-    ...(token ? { "x-user-id": "1", "Authorization": `Bearer ${token}` } : {}),
-  };
+  const userId = getCurrentUserId();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (userId) headers["x-user-id"] = userId;
+  return headers;
+}
+
+// Para PATCH sin body: NO enviamos Content-Type para evitar que el gateway
+// rechace la request por tener Content-Type: application/json con body vacío
+function authHeadersNoBody(): Record<string, string> {
+  const token = getToken();
+  const userId = getCurrentUserId();
+  const headers: Record<string, string> = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (userId) headers["x-user-id"] = userId;
+  return headers;
 }
 
 export interface BackendUser {
@@ -64,42 +74,70 @@ export async function getUsers(): Promise<User[]> {
   return data.map(mapBackendUserToFront);
 }
 
+// Extrae un mensaje de error legible de la respuesta del backend
+async function extractErrorMessage(res: Response, defaultMsg: string): Promise<string> {
+  try {
+    const text = await res.text();
+    if (!text) return defaultMsg;
+    const json = JSON.parse(text);
+    // Errores de cascade entre microservicios (502 + Products/Orders service error)
+    const rawMsg: string = json.message || json.detail || json.error || "";
+    if (typeof rawMsg === "string" && rawMsg.toLowerCase().includes("service error")) {
+      return "Error temporal del servidor. Por favor intentá nuevamente en unos segundos.";
+    }
+    if (json.detail && Array.isArray(json.detail)) {
+      return json.detail.map((d: any) => d.msg ?? d).join(", ");
+    }
+    return rawMsg || defaultMsg;
+  } catch {
+    return defaultMsg;
+  }
+}
+
+// Parsea la respuesta JSON con soporte para 204 No Content
+async function parseJsonOrNull<T>(res: Response): Promise<T | null> {
+  if (res.status === 204) return null;
+  const text = await res.text();
+  if (!text) return null;
+  return JSON.parse(text) as T;
+}
+
 export async function blockUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/block`, {
     method: "PATCH",
-    headers: authHeaders(),
+    headers: authHeadersNoBody(),
   });
-  if (!res.ok) throw new Error("Error al bloquear usuario");
-  const data: BackendUser = await res.json();
-  return mapBackendUserToFront(data);
+  if (!res.ok) throw new Error(await extractErrorMessage(res, "No se pudo bloquear al usuario"));
+  const data = await parseJsonOrNull<BackendUser>(res);
+  return data ? mapBackendUserToFront(data) : { id: userId, email: "", nombre: "", fecha: "", estado: "Bloqueado", esAdmin: false };
 }
 
 export async function unblockUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/unblock`, {
     method: "PATCH",
-    headers: authHeaders(),
+    headers: authHeadersNoBody(),
   });
-  if (!res.ok) throw new Error("Error al desbloquear usuario");
-  const data: BackendUser = await res.json();
-  return mapBackendUserToFront(data);
+  if (!res.ok) throw new Error(await extractErrorMessage(res, "No se pudo desbloquear al usuario"));
+  const data = await parseJsonOrNull<BackendUser>(res);
+  return data ? mapBackendUserToFront(data) : { id: userId, email: "", nombre: "", fecha: "", estado: "Activo", esAdmin: false };
 }
 
 export async function promoteUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/promote`, {
     method: "PATCH",
-    headers: authHeaders(),
+    headers: authHeadersNoBody(),
   });
-  if (!res.ok) throw new Error("Error al promover usuario");
-  const data: BackendUser = await res.json();
-  return mapBackendUserToFront(data);
+  if (!res.ok) throw new Error(await extractErrorMessage(res, "No se pudo promover al usuario"));
+  const data = await parseJsonOrNull<BackendUser>(res);
+  return data ? mapBackendUserToFront(data) : { id: userId, email: "", nombre: "", fecha: "", estado: "Activo", esAdmin: true };
 }
 
 export async function demoteUser(userId: string): Promise<User> {
   const res = await fetch(`${API_BASE}/admin/users/${userId}/demote`, {
     method: "PATCH",
-    headers: authHeaders(),
+    headers: authHeadersNoBody(),
   });
-  if (!res.ok) throw new Error("Error al degradar usuario");
-  const data: BackendUser = await res.json();
-  return mapBackendUserToFront(data);
+  if (!res.ok) throw new Error(await extractErrorMessage(res, "No se pudo quitar los permisos"));
+  const data = await parseJsonOrNull<BackendUser>(res);
+  return data ? mapBackendUserToFront(data) : { id: userId, email: "", nombre: "", fecha: "", estado: "Activo", esAdmin: false };
 }
