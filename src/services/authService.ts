@@ -94,3 +94,26 @@ export function getCurrentUserEmail(): string | null {
     return null;
   }
 }
+
+/**
+ * Extrae el ID numérico del usuario desde el JWT.
+ * Prueba los campos más comunes que usan los backends Python/FastAPI: id, user_id, sub (si es numérico).
+ * Devuelve el ID como string (requerido por el header x-user-id), o null si no se encuentra.
+ */
+export function getCurrentUserId(): string | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const payloadBase64 = token.split(".")[1];
+    const decodedJson = atob(payloadBase64.replace(/-/g, "+").replace(/_/g, "/"));
+    const payload = JSON.parse(decodedJson);
+    // Intentamos los campos más comunes en orden de prioridad
+    const candidate = payload.id ?? payload.user_id ?? payload.sub ?? null;
+    if (candidate === null || candidate === undefined) return null;
+    const asStr = String(candidate);
+    // Solo devolvemos si es un valor numérico (el header x-user-id espera un número)
+    return /^\d+$/.test(asStr) ? asStr : null;
+  } catch (e) {
+    return null;
+  }
+}
