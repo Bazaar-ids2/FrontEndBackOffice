@@ -6,7 +6,8 @@ const DIRECT_ROUTES: Record<string, string> = {
 };
 
 export async function onRequest(context: any) {
-  const { request, url } = context;
+  const { request } = context;
+  const url = request.url; // En CF Pages Functions la URL está en request.url, NO en context.url
   const method = request.method.toUpperCase();
 
   console.log(`[CF Proxy] ${method} ${url}`);
