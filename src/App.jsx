@@ -6,6 +6,7 @@ import { DetalleProducto } from "@/pages/products/DetalleProducto";
 import { OrdenesBackoffice } from "@/pages/orders/OrdenesBackoffice";
 import { DetalleOrden } from "@/pages/orders/DetalleOrden";
 import { Metricas } from "@/pages/metrics/Metricas";
+import { MetricasServicios } from "@/pages/metrics/MetricasServicios";
 
 function App() {
   return (
@@ -18,6 +19,7 @@ function App() {
         <Route path="/orders" element={<OrdenesBackoffice />} />
         <Route path="/orders/:id" element={<DetalleOrden />} />
         <Route path="/metrics" element={<Metricas />} />
+        <Route path="/services" element={<MetricasServicios />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>

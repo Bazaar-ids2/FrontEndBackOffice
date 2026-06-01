@@ -222,10 +222,10 @@ export const UsuariosBackoffice = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-amber-50">
+    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
-      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
         {/* ── Toolbar ──────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
           <div className="relative">
@@ -298,7 +298,7 @@ export const UsuariosBackoffice = () => {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {paginated.map((row, i) => (
-                  <tr key={row.id} className="group hover:bg-amber-50 transition-colors">
+                  <tr key={row.id} className="group hover:bg-amber-50 dark:hover:bg-gray-800 transition-colors">
                     <td className="px-4 py-3 text-stone-600 font-mono text-xs">{row.email}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">

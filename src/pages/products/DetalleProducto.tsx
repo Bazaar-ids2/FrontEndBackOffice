@@ -109,7 +109,7 @@ export const DetalleProducto = () => {
   const mainImage = product?.imagenes?.[selectedThumb] ?? null;
 
   return (
-    <div className="flex flex-col min-h-screen bg-amber-50">
+    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
       <div className="flex-1 w-full">

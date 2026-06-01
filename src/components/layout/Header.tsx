@@ -1,13 +1,15 @@
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearToken } from "@/services/authService";
 import bazaarLogo from "@/assets/bazaar_logo.png";
+import useTheme from "@/hooks/useTheme";
 
 /* ─── Nav items ──────────────────────────────────────────────────────────── */
 const NAV_ITEMS = [
-  { label: "Usuarios",  path: "/users" },
+  { label: "Usuarios",  path: "/users"    },
   { label: "Productos", path: "/products" },
-  { label: "Órdenes",   path: "/orders" },
-  { label: "Métricas",  path: "/metrics" },
+  { label: "Órdenes",   path: "/orders"   },
+  { label: "Métricas",  path: "/metrics"  },
+  { label: "Servicios", path: "/services" },
 ];
 
 interface HeaderProps {
@@ -21,6 +23,8 @@ export const Header = ({ showNav = false }: HeaderProps) => {
     clearToken();
     navigate("/login");
   };
+
+  const { theme, toggle } = useTheme();
 
   return (
     <header
@@ -71,6 +75,35 @@ export const Header = ({ showNav = false }: HeaderProps) => {
 
       {/* ── Right actions ─────────────────────────────────────────── */}
       <div className="flex items-center gap-3 flex-shrink-0">
+        {/* Theme toggle: Sun/Moon icons */}
+        <button
+          onClick={() => toggle()}
+          title={theme === "dark" ? "Cambiar a claro" : "Cambiar a oscuro"}
+          className="flex items-center justify-center w-9 h-9 rounded-md text-white hover:bg-white/20 transition-colors"
+          style={{ background: "transparent" }}
+          aria-pressed={theme === "dark"}
+        >
+          {theme === "dark" ? (
+            /* Sun icon for switching to light */
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="5" />
+              <line x1="12" y1="1" x2="12" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="23" />
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+              <line x1="1" y1="12" x2="3" y2="12" />
+              <line x1="21" y1="12" x2="23" y2="12" />
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+            </svg>
+          ) : (
+            /* Moon icon for switching to dark */
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          )}
+        </button>
+
         {showNav && (
           <>
             {/* Admin pill */}

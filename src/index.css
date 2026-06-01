@@ -38,6 +38,214 @@
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════ */
+/* DARK MODE THEME - Selective and precise styling */
+/* ═══════════════════════════════════════════════════════════════════════════ */
+
+.dark {
+  color-scheme: dark;
+}
+
+/* Main containers */
+.dark body,
+.dark #root {
+  background-color: #1a1a2e;
+  color: #e0e0e0;
+}
+
+/* Scrollbars */
+.dark ::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(96, 165, 250, 0.22);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════ */
+/* PROTECT HEADER - Never apply dark mode to header or its contents */
+/* ═══════════════════════════════════════════════════════════════════════════ */
+.dark header {
+  background-color: #c2410c !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  color-scheme: light !important;
+}
+
+.dark header * {
+  color: inherit !important;
+}
+
+.dark header button {
+  background: transparent !important;
+}
+
+.dark header .text-white {
+  color: white !important;
+}
+
+.dark header .text-orange-200 {
+  color: #fed7aa !important;
+}
+
+.dark header .text-orange-100 {
+  color: #ffedd5 !important;
+}
+
+.dark header .bg-amber-500 {
+  background-color: #f59e0b !important;
+}
+
+.dark header .bg-orange-700 {
+  background-color: #b45309 !important;
+}
+
+.dark header .hover\:bg-orange-700:hover {
+  background-color: #b45309 !important;
+}
+
+.dark header nav a.active {
+  background-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+.dark header nav a:not(.active):hover {
+  background-color: rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Typography - only below main content */
+.dark > div:not(header) h1,
+.dark > div:not(header) h2,
+.dark > div:not(header) h3,
+.dark > div:not(header) h4,
+.dark > div:not(header) h5,
+.dark > div:not(header) h6 {
+  color: #f0f0f0;
+}
+
+.dark > div:not(header) p {
+  color: #d0d0d0;
+}
+
+.dark > div:not(header) span {
+  color: #d0d0d0;
+}
+
+/* Links in main content */
+.dark > div:not(header) a {
+  color: #e0e0e0;
+}
+
+/* Forms - input fields */
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: #2d2d44;
+  color: #e0e0e0;
+  border-color: #404050;
+}
+
+.dark input:focus,
+.dark textarea:focus,
+.dark select:focus {
+  border-color: #c2410c;
+  background-color: #353550;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #888;
+}
+
+/* Cards, containers, white backgrounds */
+.dark [class*="bg-white"],
+.dark .bg-white {
+  background-color: #252534;
+  color: #d0d0d0;
+}
+
+/* Light backgrounds - e.g. bg-stone-50, bg-amber-50 */
+.dark [class*="bg-stone-50"],
+.dark [class*="bg-amber-50"],
+.dark [class*="bg-red-50"],
+.dark [class*="bg-green-50"],
+.dark [class*="bg-blue-50"] {
+  background-color: #2d2d3d;
+}
+
+/* Borders */
+.dark [class*="border-stone"],
+.dark [class*="border-orange"],
+.dark [class*="border-red"],
+.dark [class*="border-green"],
+.dark [class*="border-blue"] {
+  border-color: #3a3a4a;
+}
+
+/* Tables */
+.dark table {
+  background-color: #252534;
+}
+
+.dark thead {
+  background-color: #1f1f2e;
+}
+
+.dark thead th {
+  color: #c0c0d0;
+  border-color: #3a3a4a;
+}
+
+.dark tbody td {
+  color: #d0d0d0;
+  border-color: #3a3a4a;
+}
+
+.dark tbody tr:hover {
+  background-color: #2d2d3d;
+}
+
+/* Pagination buttons */
+.dark [class*="border"] button,
+.dark button[class*="text-stone"] {
+  background-color: #2d2d3d;
+  color: #d0d0d0;
+  border-color: #3a3a4a;
+}
+
+.dark button[class*="border"]:hover {
+  background-color: #3a3a4a;
+}
+
+/* Text colors for various states */
+.dark [class*="text-stone-400"] {
+  color: #999;
+}
+
+.dark [class*="text-stone-500"],
+.dark [class*="text-stone-600"] {
+  color: #b0b0c0;
+}
+
+.dark [class*="text-stone-700"],
+.dark [class*="text-stone-800"],
+.dark [class*="text-stone-900"] {
+  color: #e0e0e0;
+}
+
+/* Shadows - keep but soften */
+.dark [class*="shadow-sm"],
+.dark [class*="shadow"],
+.dark [class*="shadow-lg"],
+.dark [class*="shadow-xl"],
+.dark [class*="shadow-2xl"] {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Remove hover effects that conflict */
+.dark [class*="hover:bg-stone-100"]:hover {
+  background-color: #3a3a4a;
+}
+
 @layer components {
   .all-\[unset\] {
     all: unset;

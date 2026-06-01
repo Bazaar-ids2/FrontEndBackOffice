@@ -143,10 +143,10 @@ export const DetalleOrden = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col min-h-screen bg-amber-50">
+      <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
         <Header showNav />
         <div className="flex-1 flex items-center justify-center">
-          <span className="text-stone-500 text-lg">Cargando orden...</span>
+          <span className="text-stone-500 dark:text-stone-400 text-lg">Cargando orden...</span>
         </div>
       </div>
     );
@@ -154,9 +154,9 @@ export const DetalleOrden = () => {
 
   if (error || !order) {
     return (
-      <div className="flex flex-col min-h-screen bg-amber-50">
+      <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
         <Header showNav />
-        <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8 flex flex-col pt-8">
+        <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8 flex flex-col pt-8 dark:bg-gray-950">
           <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-[#1e1e1e] hover:opacity-80 self-start mb-8">
             <ArrowLeft />
             <span className="font-medium text-xl">Volver</span>
@@ -170,10 +170,10 @@ export const DetalleOrden = () => {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-amber-50">
+    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
-      <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8">
+      <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8 dark:bg-gray-950">
         <div className="w-full max-w-[1500px] mx-auto px-2 md:px-4 xl:px-6 pt-5 md:pt-8">
           <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-[#1e1e1e] hover:opacity-80 transition-opacity">
             <ArrowLeft />
