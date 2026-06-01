@@ -296,9 +296,9 @@ export const MetricasServicios = () => {
   const upCount = services.filter(s => s.status === "up").length;
 
   return (
-    <div className="flex flex-col min-h-screen" style={{ background: "#0c0a09" }}>
+    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
-      <div className="flex-1 px-4 md:px-6 py-6 max-w-[1400px] mx-auto w-full">
+      <div className="flex-1 px-4 md:px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
 
         {/* Header */}
         <div className="flex flex-wrap items-center gap-3 mb-6">

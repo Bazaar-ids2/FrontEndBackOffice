@@ -101,10 +101,10 @@ export const OrdenesBackoffice = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-amber-50">
+    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
-      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
         {/* ── Toolbar ──────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
           {/* Estado filter */}
@@ -172,7 +172,7 @@ export const OrdenesBackoffice = () => {
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {orders.map(row => (
-                  <tr key={row.id} className="hover:bg-amber-50 transition-colors">
+                  <tr key={row.id} className="hover:bg-amber-50 dark:hover:bg-gray-800 transition-colors">
                     <td className="px-4 py-3">
                       <button
                         onClick={() => navigate(`/orders/${row.id}`)}

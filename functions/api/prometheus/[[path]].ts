@@ -1,46 +1,57 @@
 /**
- * Cloudflare Pages Function — Prometheus proxy
+ * Cloudflare Pages Function — Grafana Cloud Prometheus proxy
  *
- * Proxies /api/prometheus/* → https://runtimemetrics.onrender.com/*
+ * Route:  /api/prometheus/*
+ * Target: https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/*
  *
- * The self-hosted Prometheus at runtimemetrics.onrender.com requires no
- * authentication and already scrapes all microservices via remote_write
- * from Render. We proxy through CF Pages to avoid CORS issues in the browser.
- *
- * Route:  /api/prometheus/api/v1/query
- * Target: https://runtimemetrics.onrender.com/api/v1/query
+ * Uses Basic Auth with the reader token. In production, set GRAFANA_CLOUD_PASSWORD
+ * as a Cloudflare Pages Secret so it's never exposed to the browser.
  */
 
-const PROMETHEUS_HOST = "https://runtimemetrics.onrender.com";
+const GRAFANA_HOST = "https://prometheus-prod-67-prod-us-west-0.grafana.net";
+const GRAFANA_API_BASE = "/api/prom/api/v1";
 
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
   };
 }
 
 export async function onRequest(context: any) {
-  const { request } = context;
+  const { request, env } = context;
   const method = request.method.toUpperCase();
 
   if (method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
 
+  const grafanaUser: string = env.GRAFANA_CLOUD_USER ?? "3270550";
+  const grafanaPass: string = env.GRAFANA_CLOUD_PASSWORD ?? "";
+  if (!grafanaPass) {
+    return new Response(JSON.stringify({ error: "GRAFANA_CLOUD_PASSWORD secret not configured" }), {
+      status: 500,
+      headers: { "Content-Type": "application/json", ...corsHeaders() },
+    });
+  }
+
+  const basicAuth = "Basic " + btoa(`${grafanaUser}:${grafanaPass}`);
+
   try {
     const urlObj = new URL(request.url);
-
-    // Strip /api/prometheus prefix — keep everything else (including /api/v1/query)
+    // /api/prometheus/query  →  /api/prom/api/v1/query
     const subPath = urlObj.pathname.replace(/^\/api\/prometheus/, "") || "/";
-    const targetUrl = PROMETHEUS_HOST + subPath + urlObj.search;
+    const targetUrl = GRAFANA_HOST + GRAFANA_API_BASE + subPath + urlObj.search;
 
     console.log(`[Prometheus Proxy] ${method} ${targetUrl}`);
 
     const upstream = await fetch(targetUrl, {
       method,
-      headers: { Accept: "application/json" },
+      headers: {
+        Authorization: basicAuth,
+        Accept: "application/json",
+      },
     });
 
     const respHeaders = new Headers(corsHeaders());

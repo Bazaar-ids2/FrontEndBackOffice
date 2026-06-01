@@ -158,10 +158,10 @@ export const Metricas = () => {
   }), [bars, xAxisBase]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-amber-50">
+    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
-      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full">
+      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
         <div className="mb-4">
           <DevTag label="Maquetado" />
         </div>
