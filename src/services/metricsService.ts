@@ -1,18 +1,16 @@
 /**
  * metricsService.ts
  *
- * Queries the self-hosted Prometheus at runtimemetrics.onrender.com.
- * That server already scrapes all microservices — no direct actuator
- * calls from the browser and no Grafana Cloud token required.
- *
- * In dev:  Vite proxies /api/prometheus → https://runtimemetrics.onrender.com (avoids CORS)
- * In prod: Cloudflare Function at functions/api/prometheus/[[path]].ts does the same
- *
- * Job names (as labelled in Prometheus):
- *   products-service, cart-service, orders-service, user-service, notifications-service
+ * Queries Prometheus via runtimemetrics.onrender.com (backend proxy)
+ * which is already integrated with Grafana Cloud.
+ * 
+ * runtimemetrics.onrender.com already handles:
+ * - Prometheus queries
+ * - CORS headers
+ * - Grafana Cloud integration
  */
 
-const PROM_BASE = "/api/prometheus";
+const PROM_BASE = "https://runtimemetrics.onrender.com";
 
 // ─── Service catalogue ────────────────────────────────────────────────────────
 export interface ServiceDef {
@@ -42,11 +40,35 @@ export interface PromRangeResult {
 
 export async function queryInstant(promql: string): Promise<PromInstantResult[]> {
   const params = new URLSearchParams({ query: promql });
-  const res = await fetch(`${PROM_BASE}/query?${params}`);
-  if (!res.ok) throw new Error(`Prometheus instant query failed: ${res.status}`);
-  const json = await res.json();
-  if (json.status !== "success") throw new Error(`Prometheus error: ${json.error}`);
-  return json.data.result as PromInstantResult[];
+  const url = `${PROM_BASE}/api/v1/query?${params}`;
+  console.log(`[Metrics] queryInstant: ${url}`);
+  
+  try {
+    const res = await fetch(url);
+    console.log(`[Metrics] Response status: ${res.status}`);
+    
+    if (!res.ok) {
+      const errText = await res.text();
+      console.error(`[Metrics] Error response:`, errText);
+      throw new Error(`Prometheus instant query failed: ${res.status} - ${errText}`);
+    }
+    
+    const text = await res.text();
+    console.log(`[Metrics] Raw response (first 200 chars):`, text.substring(0, 200));
+    
+    const json = JSON.parse(text);
+    console.log(`[Metrics] Response data status: ${json.status}, result length:`, json.data?.result?.length ?? 0);
+    
+    if (json.status !== "success") {
+      console.error(`[Metrics] Prometheus error:`, json.error);
+      throw new Error(`Prometheus error: ${json.error}`);
+    }
+    
+    return json.data.result as PromInstantResult[];
+  } catch (err) {
+    console.error(`[Metrics] Query exception:`, err);
+    throw err;
+  }
 }
 
 export async function queryRange(
@@ -61,11 +83,35 @@ export async function queryRange(
     end:   String(endSec),
     step,
   });
-  const res = await fetch(`${PROM_BASE}/query_range?${params}`);
-  if (!res.ok) throw new Error(`Prometheus range query failed: ${res.status}`);
-  const json = await res.json();
-  if (json.status !== "success") throw new Error(`Prometheus error: ${json.error}`);
-  return json.data.result as PromRangeResult[];
+  const url = `${PROM_BASE}/api/v1/query_range?${params}`;
+  console.log(`[Metrics] queryRange: ${url}`);
+  
+  try {
+    const res = await fetch(url);
+    console.log(`[Metrics] Range response status: ${res.status}`);
+    
+    if (!res.ok) {
+      const errText = await res.text();
+      console.error(`[Metrics] Range error response:`, errText);
+      throw new Error(`Prometheus range query failed: ${res.status} - ${errText}`);
+    }
+    
+    const text = await res.text();
+    console.log(`[Metrics] Range raw response (first 200 chars):`, text.substring(0, 200));
+    
+    const json = JSON.parse(text);
+    console.log(`[Metrics] Range response status: ${json.status}, result length:`, json.data?.result?.length ?? 0);
+    
+    if (json.status !== "success") {
+      console.error(`[Metrics] Prometheus range error:`, json.error);
+      throw new Error(`Prometheus error: ${json.error}`);
+    }
+    
+    return json.data.result as PromRangeResult[];
+  } catch (err) {
+    console.error(`[Metrics] Range query exception:`, err);
+    throw err;
+  }
 }
 
 // ─── Service health ───────────────────────────────────────────────────────────
@@ -83,6 +129,7 @@ export interface ServiceHealth {
   uptime: string | null;
   httpRequestsTotal: number | null;
   scrapeMs: number | null;
+  duplicateNotificationsRate?: number | null;  // Redis duplicate rate (notifications only)
 }
 
 function firstForJob(results: PromInstantResult[], job: string): number | null {
@@ -99,7 +146,7 @@ function sumForJob(results: PromInstantResult[], job: string): number | null {
 }
 
 export async function fetchAllServicesHealth(): Promise<ServiceHealth[]> {
-  const [upR, heapUsedR, heapMaxR, nonHeapR, cpuR, threadsR, uptimeR, httpTotalR, scrapeR] =
+  const [upR, heapUsedR, heapMaxR, nonHeapR, cpuR, threadsR, uptimeR, httpTotalR, scrapeR, duplicateNotifR] =
     await Promise.allSettled([
       queryInstant(`up`),
       queryInstant(`sum by (job) (jvm_memory_used_bytes{area="heap"})`),
@@ -110,20 +157,22 @@ export async function fetchAllServicesHealth(): Promise<ServiceHealth[]> {
       queryInstant(`avg by (job) (process_uptime_seconds)`),
       queryInstant(`sum by (job) (http_server_requests_seconds_count)`),
       queryInstant(`avg by (job) (scrape_duration_seconds) * 1000`),
+      queryInstant(`rate(notifications_duplicates_total[5m])`),  // Redis duplicate rate (notifications-service only)
     ]);
 
   const ok = <T,>(r: PromiseSettledResult<T>, fb: T): T =>
     r.status === "fulfilled" ? r.value : fb;
 
-  const upList    = ok(upR,        []);
-  const heapUsed  = ok(heapUsedR,  []);
-  const heapMax   = ok(heapMaxR,   []);
-  const nonHeap   = ok(nonHeapR,   []);
-  const cpu       = ok(cpuR,       []);
-  const threads   = ok(threadsR,   []);
-  const uptime    = ok(uptimeR,    []);
-  const httpTotal = ok(httpTotalR, []);
-  const scrape    = ok(scrapeR,    []);
+  const upList    = ok(upR,            []);
+  const heapUsed  = ok(heapUsedR,      []);
+  const heapMax   = ok(heapMaxR,       []);
+  const nonHeap   = ok(nonHeapR,       []);
+  const cpu       = ok(cpuR,           []);
+  const threads   = ok(threadsR,       []);
+  const uptime    = ok(uptimeR,        []);
+  const httpTotal = ok(httpTotalR,     []);
+  const scrape    = ok(scrapeR,        []);
+  const dupNotif  = ok(duplicateNotifR, []);
 
   const toMb = (bytes: number | null) =>
     bytes !== null ? Math.round(bytes / 1024 / 1024) : null;
@@ -143,6 +192,7 @@ export async function fetchAllServicesHealth(): Promise<ServiceHealth[]> {
     }
 
     const cpuRaw = firstForJob(cpu, svc.job);
+    const dupRate = svc.key === "notifications" ? firstForJob(dupNotif, svc.job) : undefined;
 
     return {
       key:              svc.key,
@@ -158,8 +208,36 @@ export async function fetchAllServicesHealth(): Promise<ServiceHealth[]> {
       uptime:           uptimeStr,
       httpRequestsTotal: sumForJob(httpTotal, svc.job) !== null ? Math.round(sumForJob(httpTotal, svc.job)!) : null,
       scrapeMs:         firstForJob(scrape, svc.job) !== null ? Math.round(firstForJob(scrape, svc.job)!) : null,
+      duplicateNotificationsRate: dupRate,
     };
   });
+}
+
+// ─── Infrastructure status (Redis, MongoDB, RabbitMQ) ──────────────────────────
+export interface InfrastructureStatus {
+  redis: { status: "up" | "down" | "unknown"; version?: string };
+  mongodb: { status: "up" | "down" | "unknown"; connections?: number };
+  rabbitmq: { status: "up" | "down" | "unknown"; queues?: number };
+}
+
+export async function fetchInfrastructureStatus(): Promise<InfrastructureStatus> {
+  const [redisR, mongoR, rabbitR] = await Promise.allSettled([
+    queryInstant(`redis_up`),
+    queryInstant(`mongodb_up`),
+    queryInstant(`rabbitmq_up`),
+  ]);
+
+  const getStatus = (r: PromiseSettledResult<PromInstantResult[]>) => {
+    if (r.status !== "fulfilled" || !r.value.length) return "unknown";
+    const val = parseFloat(r.value[0].value[1]);
+    return isNaN(val) ? "unknown" : val === 1 ? "up" : "down";
+  };
+
+  return {
+    redis: { status: getStatus(redisR) as "up" | "down" | "unknown" },
+    mongodb: { status: getStatus(mongoR) as "up" | "down" | "unknown" },
+    rabbitmq: { status: getStatus(rabbitR) as "up" | "down" | "unknown" },
+  };
 }
 
 // ─── Time-series helpers ──────────────────────────────────────────────────────

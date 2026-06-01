@@ -80,6 +80,7 @@ export const Header = ({ showNav = false }: HeaderProps) => {
           onClick={() => toggle()}
           title={theme === "dark" ? "Cambiar a claro" : "Cambiar a oscuro"}
           className="flex items-center justify-center w-9 h-9 rounded-md text-white hover:bg-white/20 transition-colors"
+          style={{ background: "transparent" }}
           aria-pressed={theme === "dark"}
         >
           {theme === "dark" ? (

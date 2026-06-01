@@ -1,15 +1,17 @@
 /**
  * Cloudflare Pages Function — Grafana Cloud Prometheus proxy
  *
- * Route:  /api/prometheus/*
+ * Route:  /prom-proxy/api/v1/*
  * Target: https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/*
  *
- * Uses Basic Auth with the reader token. In production, set GRAFANA_CLOUD_PASSWORD
- * as a Cloudflare Pages Secret so it's never exposed to the browser.
+ * Path mapping:
+ *   /prom-proxy/api/v1/query  →  strip /prom-proxy  →  /api/v1/query
+ *   then prepend /api/prom  →  /api/prom/api/v1/query  on grafana host
+ *
+ * Credentials: set GRAFANA_CLOUD_PASSWORD as a Cloudflare Pages Secret.
  */
 
 const GRAFANA_HOST = "https://prometheus-prod-67-prod-us-west-0.grafana.net";
-const GRAFANA_API_BASE = "/api/prom/api/v1";
 
 function corsHeaders() {
   return {
@@ -30,7 +32,7 @@ export async function onRequest(context: any) {
   const grafanaUser: string = env.GRAFANA_CLOUD_USER ?? "3270550";
   const grafanaPass: string = env.GRAFANA_CLOUD_PASSWORD ?? "";
   if (!grafanaPass) {
-    return new Response(JSON.stringify({ error: "GRAFANA_CLOUD_PASSWORD secret not configured" }), {
+    return new Response(JSON.stringify({ error: "GRAFANA_CLOUD_PASSWORD not configured" }), {
       status: 500,
       headers: { "Content-Type": "application/json", ...corsHeaders() },
     });
@@ -40,9 +42,11 @@ export async function onRequest(context: any) {
 
   try {
     const urlObj = new URL(request.url);
-    // /api/prometheus/query  →  /api/prom/api/v1/query
-    const subPath = urlObj.pathname.replace(/^\/api\/prometheus/, "") || "/";
-    const targetUrl = GRAFANA_HOST + GRAFANA_API_BASE + subPath + urlObj.search;
+
+    // Strip /prom-proxy, keep /api/v1/query → prepend /api/prom
+    // Result: https://grafana.net/api/prom/api/v1/query?...
+    const withoutPrefix = urlObj.pathname.replace(/^\/prom-proxy/, "");
+    const targetUrl = GRAFANA_HOST + "/api/prom" + withoutPrefix + urlObj.search;
 
     console.log(`[Prometheus Proxy] ${method} ${targetUrl}`);
 

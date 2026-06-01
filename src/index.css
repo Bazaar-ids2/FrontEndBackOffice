@@ -62,37 +62,76 @@
   background: rgba(96, 165, 250, 0.22);
 }
 
-/* PROTECT HEADER - Never apply dark mode styles to header element */
+/* ═══════════════════════════════════════════════════════════════════════════ */
+/* PROTECT HEADER - Never apply dark mode to header or its contents */
+/* ═══════════════════════════════════════════════════════════════════════════ */
 .dark header {
-  color-scheme: light;
   background-color: #c2410c !important;
   border-color: rgba(0, 0, 0, 0.12) !important;
+  color-scheme: light !important;
 }
 
 .dark header * {
-  color-scheme: light;
+  color: inherit !important;
 }
 
-/* Typography - only change text colors, not backgrounds */
-.dark h1,
-.dark h2,
-.dark h3,
-.dark h4,
-.dark h5,
-.dark h6 {
+.dark header button {
+  background: transparent !important;
+}
+
+.dark header .text-white {
+  color: white !important;
+}
+
+.dark header .text-orange-200 {
+  color: #fed7aa !important;
+}
+
+.dark header .text-orange-100 {
+  color: #ffedd5 !important;
+}
+
+.dark header .bg-amber-500 {
+  background-color: #f59e0b !important;
+}
+
+.dark header .bg-orange-700 {
+  background-color: #b45309 !important;
+}
+
+.dark header .hover\:bg-orange-700:hover {
+  background-color: #b45309 !important;
+}
+
+.dark header nav a.active {
+  background-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+.dark header nav a:not(.active):hover {
+  background-color: rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Typography - only below main content */
+.dark > div:not(header) h1,
+.dark > div:not(header) h2,
+.dark > div:not(header) h3,
+.dark > div:not(header) h4,
+.dark > div:not(header) h5,
+.dark > div:not(header) h6 {
   color: #f0f0f0;
 }
 
-.dark p {
+.dark > div:not(header) p {
   color: #d0d0d0;
 }
 
-.dark span {
+.dark > div:not(header) span {
   color: #d0d0d0;
 }
 
-/* Links */
-.dark a {
+/* Links in main content */
+.dark > div:not(header) a {
   color: #e0e0e0;
 }
 
@@ -202,13 +241,10 @@
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
 }
 
-/* Remove hover effects on stone-100 that conflict */
+/* Remove hover effects that conflict */
 .dark [class*="hover:bg-stone-100"]:hover {
   background-color: #3a3a4a;
 }
-
-/* Keep badges, pills, and inline styled elements untouched - let style prop override */
-/* This prevents breaking custom colored elements */
 
 @layer components {
   .all-\[unset\] {
