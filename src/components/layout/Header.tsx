@@ -75,6 +75,20 @@ export const Header = ({ showNav = false }: HeaderProps) => {
 
       {/* ── Right actions ─────────────────────────────────────────── */}
       <div className="flex items-center gap-3 flex-shrink-0">
+        {/* Theme toggle: visible always and placed before Admin */}
+        <button
+          onClick={() => toggle()}
+          title={"Alternar tema claro/oscuro"}
+          className="flex items-center justify-center w-10 h-6 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors relative"
+          aria-pressed={theme === "dark"}
+        >
+          <span
+            className={`block w-4 h-4 rounded-full transform transition-transform duration-200 ${
+              theme === "dark" ? "translate-x-4 bg-yellow-300" : "translate-x-0 bg-white"
+            }`}
+          />
+        </button>
+
         {showNav && (
           <>
             {/* Admin pill */}
@@ -100,24 +114,6 @@ export const Header = ({ showNav = false }: HeaderProps) => {
                   d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
               </svg>
               <span className="hidden sm:inline">Salir</span>
-            </button>
-
-            {/* Theme toggle */}
-            <button
-              onClick={toggle}
-              title={theme === "dark" ? "Cambiar a claro" : "Cambiar a oscuro"}
-              className="flex items-center justify-center w-9 h-9 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors"
-            >
-              {theme === "dark" ? (
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-                </svg>
-              ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-                </svg>
-              )}
             </button>
           </>
         )}
