@@ -65,24 +65,45 @@ function multiLineOption(
   yFmt?: (v: number) => string,
   isArea: boolean = true
 ) {
+  // Pre-sort all data by timestamp to ensure correct axis pointer snapping
+  const sortedSeries = series.map(s => ({
+    ...s,
+    data: [...s.data].sort((a, b) => a.ts - b.ts),
+  }));
+
   return {
+    animation: false,              // Prevents "stuck" animations on hover
     tooltip: {
       ...TT,
       trigger: "axis" as const,
-      axisPointer: { type: "line" as const, lineStyle: { color: "#57534e", width: 1, type: "dashed" as const } },
+      confine: true,               // Keep tooltip inside chart bounds
+      enterable: false,
+      triggerOn: "mousemove" as const,
+      axisPointer: {
+        type: "line" as const,
+        snap: true,                // Snap to nearest data point
+        lineStyle: { color: "#57534e", width: 1, type: "dashed" as const },
+      },
       formatter: (ps: any[]) => {
         if (!ps?.length) return "";
-        const t = new Date(ps[0].axisValue * 1000).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
-        let html = `<div style="margin-bottom:8px;font-weight:700;color:#a8a29e;">${t}</div>`;
-        html += `<div style="display:flex;flex-direction:column;gap:6px;">`;
-        ps.forEach((p: any) => {
-          const val = yFmt ? yFmt(p.value) : p.value;
+        // ps[0].axisValue is the raw timestamp (x value)
+        const tsRaw = Number(ps[0]?.axisValue ?? ps[0]?.data?.[0]);
+        if (!tsRaw || isNaN(tsRaw)) return "";
+        const t = new Date(tsRaw * 1000).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+        // Filter out series with no value at this point
+        const valid = ps.filter((p: any) => p.value !== undefined && p.value !== null && !isNaN(Number(p.value)));
+        if (!valid.length) return "";
+        let html = `<div style="margin-bottom:6px;font-weight:700;color:#a8a29e;font-size:11px;">${t}</div>`;
+        html += `<div style="display:flex;flex-direction:column;gap:5px;">`;
+        valid.forEach((p: any) => {
+          const raw = Array.isArray(p.data) ? p.data[1] : p.value;
+          const val = yFmt ? yFmt(Number(raw)) : String(raw);
           html += `<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
             <div style="display:flex;align-items:center;gap:6px;">
               ${p.marker}
-              <span style="font-weight:500;">${p.seriesName}</span>
+              <span style="font-weight:500;font-size:12px;">${p.seriesName}</span>
             </div>
-            <span style="font-weight:700;">${val}</span>
+            <span style="font-weight:700;font-size:12px;">${val}</span>
           </div>`;
         });
         html += `</div>`;
@@ -111,21 +132,32 @@ function multiLineOption(
     },
     yAxis: {
       type: "value" as const,
-      splitLine: { lineStyle: { color: "#f5f5f4", type: "dashed" as const } }, // Light theme split line
-      axisLabel: { color: "#a8a29e", fontSize: 10, fontFamily: "Inter, sans-serif", formatter: yFmt ?? ((v: number) => String(v)) },
+      scale: true,
+      splitLine: { lineStyle: { color: "#f0eeec", type: "dashed" as const } },
+      axisLabel: {
+        color: "#a8a29e", fontSize: 10, fontFamily: "Inter, sans-serif",
+        formatter: yFmt ?? ((v: number) => String(Math.round(v * 1000) / 1000)),
+      },
     },
-    series: series.map((s) => ({
+    series: sortedSeries.map((s) => ({
       name: s.name,
       type: "line" as const,
       data: s.data.map((p) => [p.ts, Math.round(p.value * 1000) / 1000]),
-      smooth: 0.3,
-      symbol: "none",
+      smooth: 0.25,
+      symbol: "circle",
+      symbolSize: 0,               // Invisible by default…
+      showSymbol: false,
+      // …but appear on hover so tooltip snaps perfectly
+      emphasis: {
+        scale: false,
+        itemStyle: { color: s.color, borderColor: "#fff", borderWidth: 2 },
+      },
       itemStyle: { color: s.color },
-      lineStyle: { color: s.color, width: 2.5 },
+      lineStyle: { color: s.color, width: 2.5, cap: "round" as const },
       areaStyle: isArea ? {
         color: {
           type: "linear" as const, x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [{ offset: 0, color: s.color + "40" }, { offset: 1, color: s.color + "00" }],
+          colorStops: [{ offset: 0, color: s.color + "33" }, { offset: 1, color: s.color + "00" }],
         },
       } : undefined,
     })),
@@ -138,16 +170,16 @@ function statusColor(s: ServiceHealth["status"]) {
 }
 
 function ServiceCard({ s }: { s: ServiceHealth }) {
-  const pct = s.heapUsedMb && s.heapMaxMb && s.heapMaxMb > 0
-    ? Math.round((s.heapUsedMb / s.heapMaxMb) * 100) : null;
+  const pct = s.memUsedMb && s.memTotalMb && s.memTotalMb > 0
+    ? Math.round((s.memUsedMb / s.memTotalMb) * 100) : null;
   const fmtMb = (v: number | null) => v === null ? "—" : v >= 1024 ? `${(v/1024).toFixed(1)}GB` : `${v}MB`;
   
-  const cpuAlert = s.cpuUsage !== null && s.cpuUsage > 80;
+  const cpuAlert = s.cpuPct !== null && s.cpuPct > 80;
   const heapAlert = pct !== null && pct > 85;
   const hasAlert = (s.status === "down") || cpuAlert || heapAlert;
 
   return (
-    <div className="group bg-white dark:bg-gray-900 rounded-2xl border border-stone-200 dark:border-stone-700 p-5 flex flex-col gap-4 hover:-translate-y-1 hover:shadow-xl dark:hover:shadow-lg hover:shadow-stone-200/50 dark:hover:shadow-stone-900/50 transition-all duration-300 relative overflow-hidden">
+    <div className="group bg-white rounded-2xl border border-stone-200 p-5 flex flex-col gap-4 hover:-translate-y-1 hover:shadow-xl hover:shadow-stone-200/50 transition-all duration-300 relative overflow-hidden">
       {/* Top accent line using jobColor to match charts */}
       <div className="absolute top-0 left-0 right-0 h-1.5" style={{ background: jobColor(s.job) }} />
       
@@ -160,9 +192,9 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full shadow-sm flex-shrink-0" style={{ background: jobColor(s.job) }} />
-            <p className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight leading-tight truncate">{s.name}</p>
+            <p className="text-base font-bold text-stone-900 tracking-tight leading-tight truncate">{s.name}</p>
           </div>
-          <p className="text-[11px] text-stone-500 dark:text-stone-400 font-medium truncate mt-0.5 ml-4">{s.job}</p>
+          <p className="text-[11px] text-stone-500 font-medium truncate mt-0.5 ml-4">{s.job}</p>
         </div>
         <span className="text-[10px] font-bold px-2.5 py-1 rounded-full flex-shrink-0 flex items-center gap-1.5 shadow-sm"
           style={{
@@ -178,34 +210,47 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
         {[
           ["Uptime",   s.uptime ?? "—"],
-          ["CPU",      s.cpuUsage !== null ? `${s.cpuUsage}%` : "—"],
-          ["Threads",  s.threadsLive !== null ? String(s.threadsLive) : "—"],
+          ["CPU",      s.cpuPct !== null ? `${s.cpuPct}%` : "—"],
+          ["Threads",  s.threads !== null ? String(s.threads) : "—"],
           ["Scrape",   s.scrapeMs !== null ? `${s.scrapeMs}ms` : "—"],
         ].map(([label, value]) => (
           <div key={label} className="flex flex-col gap-0.5">
-            <span className="text-[10px] uppercase tracking-widest text-stone-500 dark:text-stone-400 font-bold">{label}</span>
-            <span className="text-sm font-semibold text-stone-800 dark:text-stone-200">{value}</span>
+            <span className="text-[10px] uppercase tracking-widest text-stone-500 font-bold">{label}</span>
+            <span className="text-sm font-semibold text-stone-800">{value}</span>
           </div>
         ))}
       </div>
 
-      {pct !== null && (
+      {s.memUsedMb !== null && (
         <div className="mt-1">
           <div className="flex justify-between items-end mb-1.5">
-            <span className="text-[10px] uppercase tracking-widest text-stone-500 dark:text-stone-400 font-bold">Heap Memory</span>
+            <span className="text-[10px] uppercase tracking-widest text-stone-500 font-bold">Memoria</span>
             <div className="text-right">
-              <span className={`text-[10px] font-bold ${pct > 85 ? "text-red-600" : "text-stone-600 dark:text-stone-400"}`}>{pct}%</span>
-              <span className="text-[9px] text-stone-500 dark:text-stone-400 font-medium ml-1">({fmtMb(s.heapUsedMb)} / {fmtMb(s.heapMaxMb)})</span>
+              {pct !== null ? (
+                <>
+                  <span className={`text-[10px] font-bold ${pct > 85 ? "text-red-600" : "text-stone-600 dark:text-stone-400"}`}>{pct}%</span>
+                  <span className="text-[9px] text-stone-500 dark:text-stone-400 font-medium ml-1">({fmtMb(s.memUsedMb)} / {fmtMb(s.memTotalMb)})</span>
+                </>
+              ) : (
+                <span className="text-[10px] font-bold text-stone-600 dark:text-stone-400">{fmtMb(s.memUsedMb)} RSS</span>
+              )}
             </div>
           </div>
-          <div className="h-1.5 bg-stone-200 dark:bg-stone-700 rounded-full overflow-hidden inset-ring inset-ring-stone-200 dark:inset-ring-stone-700">
-            <div className="h-full rounded-full transition-all duration-1000 ease-out"
-              style={{ 
-                width: `${pct}%`, 
-                background: pct > 85 ? "#ef4444" : pct > 65 ? "#f59e0b" : "#10b981",
-                boxShadow: "inset 0 1px 2px rgba(0,0,0,0.1)"
-              }} />
-          </div>
+          {pct !== null ? (
+            <div className="h-1.5 bg-stone-200 dark:bg-stone-700 rounded-full overflow-hidden">
+              <div className="h-full rounded-full transition-all duration-1000 ease-out"
+                style={{ 
+                  width: `${pct}%`, 
+                  background: pct > 85 ? "#ef4444" : pct > 65 ? "#f59e0b" : "#10b981",
+                  boxShadow: "inset 0 1px 2px rgba(0,0,0,0.1)"
+                }} />
+            </div>
+          ) : (
+            <div className="h-1.5 bg-stone-200 dark:bg-stone-700 rounded-full overflow-hidden">
+              <div className="h-full rounded-full transition-all duration-1000 ease-out"
+                style={{ width: "100%", background: "#6366f1", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.1)" }} />
+            </div>
+          )}
         </div>
       )}
 
@@ -216,12 +261,10 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
         </div>
       )}
 
-      {s.duplicateNotificationsRate !== undefined && (
+      {s.eventLoopLagMs !== null && (
         <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between">
-          <span className="text-[10px] uppercase tracking-widest text-stone-400 font-bold">Redis Duplicados</span>
-          <span className="text-xs text-purple-600 font-black tracking-tight">
-            {s.duplicateNotificationsRate !== null ? `${(s.duplicateNotificationsRate * 1000).toFixed(2)} msg/s` : "—"}
-          </span>
+          <span className="text-[10px] uppercase tracking-widest text-stone-400 font-bold">Event Loop Lag</span>
+          <span className="text-xs text-violet-600 font-black tracking-tight">{s.eventLoopLagMs}ms</span>
         </div>
       )}
     </div>
@@ -230,10 +273,10 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
 
 function ChartCard({ title, subtitle, children, colSpan = 1 }: { title: string; subtitle?: string; children: React.ReactNode; colSpan?: number }) {
   return (
-    <div className={`bg-white dark:bg-gray-900 rounded-2xl border border-stone-200 dark:border-stone-700 p-5 flex flex-col hover:shadow-lg dark:hover:shadow-lg hover:shadow-stone-200/40 dark:hover:shadow-stone-900/40 transition-all duration-300 xl:col-span-${colSpan}`}>
+    <div className={`bg-white rounded-2xl border border-stone-200 p-5 flex flex-col hover:shadow-lg hover:shadow-stone-200/40 transition-all duration-300 xl:col-span-${colSpan}`}>
       <div className="mb-4">
-        <h2 className="text-base font-black text-stone-900 dark:text-stone-100 tracking-tight">{title}</h2>
-        {subtitle && <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 font-medium">{subtitle}</p>}
+        <h2 className="text-base font-black text-stone-900 tracking-tight">{title}</h2>
+        {subtitle && <p className="text-[11px] text-stone-500 mt-0.5 font-medium">{subtitle}</p>}
       </div>
       <div className="flex-1 w-full relative">
         {children}
@@ -244,11 +287,11 @@ function ChartCard({ title, subtitle, children, colSpan = 1 }: { title: string; 
 
 function KpiCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent: string }) {
   return (
-    <div className="group bg-white dark:bg-gray-900 rounded-2xl border border-stone-200 dark:border-stone-700 p-5 flex flex-col gap-2 hover:-translate-y-1 hover:shadow-xl dark:hover:shadow-lg hover:shadow-stone-200/50 dark:hover:shadow-stone-900/50 transition-all duration-300 relative overflow-hidden">
+    <div className="group bg-white rounded-2xl border border-stone-200 p-5 flex flex-col gap-2 hover:-translate-y-1 hover:shadow-xl hover:shadow-stone-200/50 transition-all duration-300 relative overflow-hidden">
       <div className="absolute top-0 left-0 w-1.5 h-full" style={{ background: accent }} />
-      <p className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-widest pl-2">{label}</p>
-      <p className="text-3xl font-black text-stone-900 dark:text-stone-100 tracking-tighter pl-2 group-hover:scale-105 transform origin-left transition-transform duration-300">{value}</p>
-      {sub && <p className="text-[10px] text-stone-600 dark:text-stone-400 font-medium leading-snug pl-2 mt-1">{sub}</p>}
+      <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest pl-2">{label}</p>
+      <p className="text-3xl font-black text-stone-900 tracking-tighter pl-2 group-hover:scale-105 transform origin-left transition-transform duration-300">{value}</p>
+      {sub && <p className="text-[10px] text-stone-600 font-medium leading-snug pl-2 mt-1">{sub}</p>}
     </div>
   );
 }
@@ -259,10 +302,10 @@ function InfraStatusCard({ name, status }: { name: string; status: "up" | "down"
   const statusText = status === "up" ? "#047857" : status === "down" ? "#991b1b" : "#64748b";
   
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-stone-200 dark:border-stone-700 p-4 flex items-center justify-between hover:shadow-md dark:hover:shadow-lg transition-all">
+    <div className="bg-white rounded-2xl border border-stone-200 p-4 flex items-center justify-between hover:shadow-md dark:hover:shadow-lg transition-all">
       <div className="flex items-center gap-3">
         <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: statusColor }} />
-        <span className="text-sm font-bold text-stone-900 dark:text-stone-100">{name}</span>
+        <span className="text-sm font-bold text-stone-900">{name}</span>
       </div>
       <span className="px-3 py-1 rounded-full text-xs font-bold"
         style={{ background: statusBg, color: statusText }}>
@@ -333,46 +376,105 @@ export const MetricasServicios = () => {
     setPromLoading(true);
     const now = Math.floor(Date.now() / 1000);
     const start = now - range.seconds;
+    const w = range.step === "30" ? "1m" : range.step === "60" ? "2m" : range.step === "300" ? "5m" : "10m";
     try {
+      // Cross-runtime RPS: JVM uses http_server_requests_seconds_count,
+      // Python uses http_requests_total, Node uses http_request_duration_seconds_count
+      const rpsJvmQ  = `sum by (job) (rate(http_server_requests_seconds_count[${w}]))`;
+      const rpsPyQ   = `sum by (job) (rate(http_requests_total{job="user-service"}[${w}]))`;
+      const rpsNdQ   = `sum by (job) (rate(http_request_duration_seconds_count{job="notifications-service"}[${w}]))`;
+      // Cross-runtime memory
+      const memJvmQ  = `sum by (job) (jvm_memory_used_bytes{area="heap"})`;
+      const memNdQ   = `nodejs_heap_size_used_bytes{job="notifications-service"}`;
+      const memPyQ   = `process_resident_memory_bytes{job="user-service"}`;
+      // Cross-runtime CPU
+      const cpuJvmQ  = `avg by (job) (process_cpu_usage)`;
+      const cpuOtherQ = `clamp_max(avg by (job) (rate(process_cpu_seconds_total{job=~"user-service|notifications-service"}[${w}])), 1)`;
+      // Cross-runtime concurrency
+      const thrJvmQ  = `avg by (job) (jvm_threads_live_threads)`;
+      const thrNdQ   = `nodejs_active_handles_total{job="notifications-service"}`;
+
       const [
-        rpsR, errR, rpsJobR, heapJobR, cpuJobR, activeR, p99R, totalR, upR,
-        p99TimeR, threadsJobR, errJobR
+        rpsJvmR, rpsPyR, rpsNdR,
+        memJvmR, memNdR, memPyR,
+        cpuJvmR, cpuOtherR,
+        thrJvmR, thrNdR,
+        errJvmR,
+        p99R, totalJvmR, totalPyR, totalNdR, upR, nodeActiveR,
       ] = await Promise.allSettled([
-          queryRange(`sum(rate(http_server_requests_seconds_count[2m]))`, start, now, range.step),
-          queryRange(`sum(rate(http_server_requests_seconds_count{status=~"5.."}[2m]))`, start, now, range.step),
-          queryRange(`sum by (job) (rate(http_server_requests_seconds_count[2m]))`, start, now, range.step),
-          queryRange(`sum by (job) (jvm_memory_used_bytes{area="heap"})`, start, now, range.step),
-          queryRange(`avg by (job) (process_cpu_usage)`, start, now, range.step),
-          queryRange(`sum(http_server_requests_active_seconds_active_count)`, start, now, range.step),
-          queryInstant(`histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))`),
-          queryInstant(`sum(http_server_requests_seconds_count)`),
-          queryInstant(`sum(up)`),
-          // Nuevas métricas
-          queryRange(`histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[2m])) by (le))`, start, now, range.step),
-          queryRange(`avg by (job) (jvm_threads_live_threads)`, start, now, range.step),
-          queryRange(`sum by (job) (rate(http_server_requests_seconds_count{status=~"5.."}[2m]))`, start, now, range.step),
-        ]);
+        queryRange(rpsJvmQ,   start, now, range.step),
+        queryRange(rpsPyQ,    start, now, range.step),
+        queryRange(rpsNdQ,    start, now, range.step),
+        queryRange(memJvmQ,   start, now, range.step),
+        queryRange(memNdQ,    start, now, range.step),
+        queryRange(memPyQ,    start, now, range.step),
+        queryRange(cpuJvmQ,   start, now, range.step),
+        queryRange(cpuOtherQ, start, now, range.step),
+        queryRange(thrJvmQ,   start, now, range.step),
+        queryRange(thrNdQ,    start, now, range.step),
+        queryRange(`sum by (job) (rate(http_server_requests_seconds_count{status=~"5.."}[${w}]))`, start, now, range.step),
+        queryRange(`histogram_quantile(0.99, sum by (le) (rate(http_request_duration_highr_seconds_bucket{job="user-service"}[${w}])))`, start, now, range.step),
+        queryInstant(`sum(http_server_requests_seconds_count)`),
+        queryInstant(`sum(http_requests_total{job="user-service"})`),
+        queryInstant(`sum(http_request_duration_seconds_count{job="notifications-service"})`),
+        queryInstant(`sum(up)`),
+        queryRange(`nodejs_active_requests_total{job="notifications-service"}`, start, now, range.step),
+      ]);
 
       const ok = <T,>(r: PromiseSettledResult<T>, fb: T): T => r.status === "fulfilled" ? r.value : fb;
       const firstVal = (r: PromiseSettledResult<{ value: [number, string] }[]>) =>
         r.status === "fulfilled" && r.value.length ? parseFloat(r.value[0].value[1]) : null;
 
-      const p99Raw = firstVal(p99R);
+      // Merge cross-runtime series
+      const rpsAllByJob = [
+        ...ok(rpsJvmR, []),
+        ...ok(rpsPyR, []),
+        ...ok(rpsNdR, []),
+      ];
+      const memAllByJob = [
+        ...ok(memJvmR, []),
+        ...ok(memNdR, []).map(r => ({ ...r, metric: { ...r.metric, job: "notifications-service" } })),
+        ...ok(memPyR, []).map(r => ({ ...r, metric: { ...r.metric, job: "user-service" } })),
+      ];
+      const cpuAllByJob = [
+        ...ok(cpuJvmR, []),
+        ...ok(cpuOtherR, []),
+      ];
+      const thrAllByJob = [
+        ...ok(thrJvmR, []),
+        ...ok(thrNdR, []).map(r => ({ ...r, metric: { ...r.metric, job: "notifications-service" } })),
+      ];
+
+      // Total RPS across all runtimes (sum all points at same ts)
+      const rpsTotal = toTimeSeries(rpsAllByJob);
+
+      // p99R is now a range result - take the last point's value
+      const p99Raw = (() => {
+        if (p99R.status !== "fulfilled" || !p99R.value.length) return null;
+        const series = p99R.value[0];
+        if (!series?.values?.length) return null;
+        const lastVal = parseFloat(series.values[series.values.length - 1][1]);
+        return isNaN(lastVal) ? null : lastVal;
+      })();
+      const totJvm = firstVal(totalJvmR) ?? 0;
+      const totPy  = firstVal(totalPyR)  ?? 0;
+      const totNd  = firstVal(totalNdR)  ?? 0;
+
       setProm({
-        httpRps:        toTimeSeries(ok(rpsR,    [])),
-        httpErrors:     toTimeSeries(ok(errR,    [])),
-        httpRpsByJob:   toTimeSeriesByJob(ok(rpsJobR,  [])),
-        jvmHeapByJob:   toTimeSeriesByJob(ok(heapJobR, [])),
-        cpuByJob:       toTimeSeriesByJob(ok(cpuJobR,  [])),
-        activeRequests: toTimeSeries(ok(activeR,  [])),
+        httpRps:        rpsTotal,
+        httpErrors:     toTimeSeries(ok(errJvmR, [])),
+        httpRpsByJob:   toTimeSeriesByJob(rpsAllByJob),
+        jvmHeapByJob:   toTimeSeriesByJob(memAllByJob),
+        cpuByJob:       toTimeSeriesByJob(cpuAllByJob),
+        activeRequests: toTimeSeries(ok(nodeActiveR as PromiseSettledResult<any>, [])),
         p99Latency:     p99Raw !== null && !isNaN(p99Raw) ? Math.round(p99Raw * 1000) : null,
-        totalRequests:  firstVal(totalR),
+        totalRequests:  totJvm + totPy + totNd,
         upCount:        firstVal(upR),
-        p99ByTime:      toTimeSeries(ok(p99TimeR, [])),
-        threadsByJob:   toTimeSeriesByJob(ok(threadsJobR, [])),
-        errorsByJob:    toTimeSeriesByJob(ok(errJobR, [])),
+        p99ByTime:      toTimeSeries(ok(p99R as PromiseSettledResult<any>, [])),
+        threadsByJob:   toTimeSeriesByJob(thrAllByJob),
+        errorsByJob:    toTimeSeriesByJob(ok(errJvmR, [])),
       });
-    } catch { setProm(null); }
+    } catch (e) { console.error("loadProm error:", e); setProm(null); }
     finally { setPromLoading(false); setLastRefresh(new Date()); }
   }, [range]);
 
@@ -508,13 +610,13 @@ export const MetricasServicios = () => {
                 Última act: {lastRefresh.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
               </span>
             )}
-            <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
+            <div className="flex items-center gap-2 bg-stone-50 rounded-xl border border-stone-200 p-1 shadow-sm">
               {RANGE_OPTIONS.map((opt, i) => (
                 <button key={opt.label} onClick={() => setRangeIdx(i)}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                     rangeIdx === i 
                       ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md" 
-                      : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"}}`}>
+                      : "text-stone-500 hover:text-stone-900 hover:bg-stone-100"}}`}>
                   {opt.label}
                 </button>
               ))}
@@ -682,7 +784,7 @@ export const MetricasServicios = () => {
                 : <EmptyChart msg="Sin datos de errores" />}
             </ChartCard>
 
-            <ChartCard title="Uso de Memoria (JVM Heap)" subtitle="Memoria asignada vs utilizada en megabytes">
+            <ChartCard title="Uso de Memoria por Servicio" subtitle="Heap (JVM/Node) o RSS (Python) en MB">
               {prom.jvmHeapByJob.length > 0
                 ? <EChart option={heapOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de memoria" />}
@@ -694,13 +796,13 @@ export const MetricasServicios = () => {
                 : <EmptyChart msg="Sin datos de CPU" />}
             </ChartCard>
 
-            <ChartCard title="Concurrencia (Live Threads)" subtitle="Hilos activos de la JVM por microservicio">
+            <ChartCard title="Concurrencia por Servicio" subtitle="Threads JVM, handles Node.js">
               {prom.threadsByJob.length > 0
                 ? <EChart option={threadsOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de hilos" />}
             </ChartCard>
 
-            <ChartCard title="Requests Activos (In-Flight Global)" subtitle="Peticiones siendo procesadas en tiempo real en toda la red">
+            <ChartCard title="Requests Activos (Node.js)" subtitle="Requests activos en notifications-service (Node.js)">
               {prom.activeRequests.length > 0
                 ? <EChart option={activeOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de concurrencia" />}

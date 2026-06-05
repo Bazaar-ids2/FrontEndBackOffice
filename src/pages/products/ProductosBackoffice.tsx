@@ -102,7 +102,6 @@ export const ProductosBackoffice = () => {
       <Header showNav />
 
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
-        <DevTag label="Maquetado" className="mb-4" />
         {/* ── Toolbar ──────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
           <div className="relative flex-1 min-w-[200px] max-w-sm">

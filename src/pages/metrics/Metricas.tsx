@@ -376,15 +376,23 @@ export const Metricas = () => {
     <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
-      <div className="flex-1 px-4 md:px-8 py-8 max-w-[1600px] mx-auto w-full">
-
-        {/* ── Header ──────────────────────────────────────────── */}
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <h1 className="text-3xl font-black text-stone-900 dark:text-stone-100 tracking-tight">Métricas de Negocio</h1>
-            <p className="text-sm text-stone-500 dark:text-stone-400 mt-1 font-medium">
-              Órdenes, transacciones y usuarios — período seleccionado
-            </p>
+      <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
+        {/* ── Period selector + export ─────────────────────────── */}
+        <div className="flex flex-wrap items-center gap-2 mb-6">
+          <div className="flex items-center gap-1 bg-white rounded-xl border border-stone-200 shadow-sm p-1">
+            {periodOptions.map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setActivePeriod(opt.value)}
+                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                  activePeriod === opt.value
+                    ? "bg-orange-700 text-white shadow-sm"
+                    : "text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
 
           <div className="flex flex-col items-end gap-3">
