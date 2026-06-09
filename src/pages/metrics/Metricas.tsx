@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { EChart } from "@/components/EChart";
+import { Download } from "lucide-react";
 import {
   fetchOrdersMetrics,
   fetchUsersMetrics,
+  exportMetricsToCsv,
   type OrdersMetrics,
   type UsersMetrics,
 } from "@/services/businessMetricsService";
@@ -378,7 +380,7 @@ export const Metricas = () => {
 
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
         {/* ── Period selector + export ─────────────────────────── */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div className="flex items-center gap-1 bg-white rounded-xl border border-stone-200 shadow-sm p-1">
             {periodOptions.map(opt => (
               <button
@@ -412,6 +414,15 @@ export const Metricas = () => {
               ))}
             </div>
           </div>
+          <button
+            onClick={() => exportMetricsToCsv(ordersData, usersData, activePeriod)}
+            disabled={loading || (!ordersData && !usersData)}
+            title={(!ordersData && !usersData) ? "Seleccioná un período antes de exportar" : undefined}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-orange-700 text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar CSV
+          </button>
         </div>
 
         {/* ── Loading / Error ─────────────────────────────────── */}
