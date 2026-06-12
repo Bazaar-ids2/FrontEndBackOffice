@@ -19,6 +19,12 @@ export interface UsersMetrics {
   dailyRegistrations: { date: string; count: number }[];
 }
 
+export interface CategoryMetric {
+  category: string;
+  ordersCount: number;
+  revenue: number;
+}
+
 export async function fetchOrdersMetrics(days: number): Promise<OrdersMetrics> {
   const token = getToken();
   const res = await fetch(`${API_BASE}/admin/metrics/orders?days=${days}`, {
@@ -41,6 +47,17 @@ export async function fetchUsersMetrics(days: number): Promise<UsersMetrics> {
   return res.json();
 }
 
+export async function fetchCategoryMetrics(days: number): Promise<CategoryMetric[]> {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}/admin/metrics/categories?days=${days}`, {
+    headers: {
+      "Authorization": `Bearer ${token}`,
+    },
+  });
+  if (!res.ok) throw new Error(`Error fetching category metrics: ${res.status}`);
+  return res.json();
+}
+
 
 const STATUS_LABELS_ES: Record<string, string> = {
   PENDING_PAYMENT: "Pago pendiente",
@@ -57,6 +74,7 @@ const STATUS_LABELS_ES: Record<string, string> = {
 export function exportMetricsToCsv(
   ordersData: OrdersMetrics | null,
   usersData: UsersMetrics | null,
+  categoryData: CategoryMetric[] | null,
   days: number,
 ): void {
   const rows: string[] = [];
@@ -123,6 +141,12 @@ export function exportMetricsToCsv(
     section("REGISTROS DE USUARIOS POR DÍA");
     line("Fecha", "Nuevos usuarios");
     usersData.dailyRegistrations.forEach(d => line(d.date, d.count));
+  }
+
+  if (categoryData?.length) {
+    section("VENTAS POR CATEGORÍA");
+    line("Categoría", "Órdenes", "Monto");
+    categoryData.forEach(c => line(c.category, c.ordersCount, c.revenue));
   }
 
   const bom = "\uFEFF"; // hace que Excel abra el UTF-8 bien

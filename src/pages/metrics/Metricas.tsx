@@ -5,9 +5,11 @@ import { Download } from "lucide-react";
 import {
   fetchOrdersMetrics,
   fetchUsersMetrics,
+  fetchCategoryMetrics,
   exportMetricsToCsv,
   type OrdersMetrics,
   type UsersMetrics,
+  type CategoryMetric,
 } from "@/services/businessMetricsService";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -122,6 +124,7 @@ export const Metricas = () => {
   const [activePeriod, setActivePeriod] = useState(30);
   const [ordersData, setOrdersData] = useState<OrdersMetrics | null>(null);
   const [usersData, setUsersData] = useState<UsersMetrics | null>(null);
+  const [categoryData, setCategoryData] = useState<CategoryMetric[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,8 +136,9 @@ export const Metricas = () => {
     Promise.allSettled([
       fetchOrdersMetrics(activePeriod),
       fetchUsersMetrics(activePeriod),
+      fetchCategoryMetrics(activePeriod),
     ])
-      .then(([ordersResult, usersResult]) => {
+      .then(([ordersResult, usersResult, categoryResult]) => {
         if (cancelled) return;
 
         if (ordersResult.status === "fulfilled") {
@@ -149,9 +153,16 @@ export const Metricas = () => {
           setUsersData(null);
         }
 
+        if (categoryResult.status === "fulfilled") {
+          setCategoryData(categoryResult.value);
+        } else {
+          setCategoryData(null);
+        }
+
         const errors: string[] = [];
         if (ordersResult.status === "rejected") errors.push("órdenes");
         if (usersResult.status === "rejected") errors.push("usuarios");
+        if (categoryResult.status === "rejected") errors.push("categorías");
         if (errors.length > 0) {
           setError(`No se pudieron cargar las métricas de: ${errors.join(", ")}`);
         }
@@ -415,7 +426,7 @@ export const Metricas = () => {
             </div>
           </div>
           <button
-            onClick={() => exportMetricsToCsv(ordersData, usersData, activePeriod)}
+            onClick={() => exportMetricsToCsv(ordersData, usersData, categoryData, activePeriod)}
             disabled={loading || (!ordersData && !usersData)}
             title={(!ordersData && !usersData) ? "Seleccioná un período antes de exportar" : undefined}
             className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-orange-700 text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
@@ -516,6 +527,28 @@ export const Metricas = () => {
                 </ChartCard>
               </div>
             )}
+
+            {/* ── Row 4: Ventas por categoría (full width) ───────── */}
+            {categoryData && (
+              <div className="mb-4">
+                <ChartCard title="Ventas por categoría" subtitle={`Últimos ${activePeriod} días`}>
+                  {categoryData.length > 0 ? (
+                    <div className="flex flex-col divide-y divide-stone-100 dark:divide-stone-800">
+                      {categoryData.map(c => (
+                        <div key={c.category} className="flex items-center justify-between py-3">
+                          <span className="text-sm font-bold text-stone-800 dark:text-stone-200">{c.category}</span>
+                          <div className="text-right">
+                            <p className="text-xs font-black text-stone-800 dark:text-stone-200">{c.ordersCount} órdenes</p>
+                            <p className="text-[11px] text-stone-400 font-medium">{formatCurrency(c.revenue)}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <EmptyChart msg="Sin ventas por categoría en este período" />}
+                </ChartCard>
+              </div>
+            )}
+
           </>
         )}
 
