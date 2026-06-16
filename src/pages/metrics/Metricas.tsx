@@ -358,6 +358,61 @@ export const Metricas = () => {
     [usersData],
   );
 
+  // ── Chart: sales by category (horizontal bar) ───
+  const categoryBarOption = useMemo(() => {
+    if (!categoryData || categoryData.length === 0) return null;
+    const sorted = [...categoryData].sort((a, b) => b.revenue - a.revenue);
+    return {
+      tooltip: {
+        ...TT,
+        trigger: "axis" as const,
+        axisPointer: { type: "shadow" as const },
+        formatter: (p: { dataIndex: number }[]) => {
+          const cat = sorted[p[0]?.dataIndex ?? 0];
+          if (!cat) return "";
+          return `<div style="font-weight:700;color:#a8a29e;margin-bottom:4px">${cat.category}</div>
+            <span style="font-weight:700">Monto: ${formatCurrency(cat.revenue)}</span><br/>
+            <span style="color:#a8a29e;font-size:11px">${cat.ordersCount} órdenes</span>`;
+        },
+      },
+      grid: { left: 16, right: 64, top: 8, bottom: 8, containLabel: true },
+      xAxis: {
+        type: "value" as const,
+        splitLine: { lineStyle: { color: "#f5f5f4", type: "dashed" as const } },
+        axisLabel: {
+          color: "#a8a29e", fontSize: 10, fontFamily: "Inter, sans-serif",
+          formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+        },
+      },
+      yAxis: {
+        type: "category" as const,
+        data: sorted.map(c => c.category),
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: "#78716c", fontSize: 11, fontFamily: "Inter, sans-serif" },
+      },
+      series: [{
+        type: "bar" as const,
+        data: sorted.map((c, i) => ({
+          value: c.revenue,
+          itemStyle: {
+            color: KPI_ACCENTS[i % KPI_ACCENTS.length],
+            borderRadius: [0, 4, 4, 0],
+          },
+        })),
+        barMaxWidth: 28,
+        label: {
+          show: true,
+          position: "right" as const,
+          formatter: (p: { dataIndex: number }) => `${sorted[p.dataIndex]?.ordersCount ?? 0} órd.`,
+          color: "#a8a29e",
+          fontSize: 10,
+          fontFamily: "Inter, sans-serif",
+        },
+      }],
+    };
+  }, [categoryData]);
+
   const regBarOption = useMemo(() => ({
     tooltip: {
       ...TT,
@@ -390,40 +445,28 @@ export const Metricas = () => {
       <Header showNav />
 
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
+        {/* ── Page title ───────────────────────────────────────── */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-black text-stone-900 dark:text-stone-100 tracking-tight">Métricas del negocio</h1>
+          <p className="text-sm text-stone-500 dark:text-stone-400 mt-1 font-medium">Análisis de órdenes, ingresos, usuarios y categorías</p>
+        </div>
+
         {/* ── Period selector + export ─────────────────────────── */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-          <div className="flex items-center gap-1 bg-white rounded-xl border border-stone-200 shadow-sm p-1">
+          <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
             {periodOptions.map(opt => (
               <button
                 key={opt.value}
                 onClick={() => setActivePeriod(opt.value)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   activePeriod === opt.value
-                    ? "bg-orange-700 text-white shadow-sm"
-                    : "text-stone-600 hover:bg-stone-100"
+                    ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
                 }`}
               >
                 {opt.label}
               </button>
             ))}
-          </div>
-
-          <div className="flex flex-col items-end gap-3">
-            <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
-              {periodOptions.map(opt => (
-                <button
-                  key={opt.value}
-                  onClick={() => setActivePeriod(opt.value)}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    activePeriod === opt.value
-                      ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md"
-                      : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
           </div>
           <button
             onClick={() => exportMetricsToCsv(ordersData, usersData, categoryData, activePeriod)}
@@ -531,20 +574,10 @@ export const Metricas = () => {
             {/* ── Row 4: Ventas por categoría (full width) ───────── */}
             {categoryData && (
               <div className="mb-4">
-                <ChartCard title="Ventas por categoría" subtitle={`Últimos ${activePeriod} días`}>
-                  {categoryData.length > 0 ? (
-                    <div className="flex flex-col divide-y divide-stone-100 dark:divide-stone-800">
-                      {categoryData.map(c => (
-                        <div key={c.category} className="flex items-center justify-between py-3">
-                          <span className="text-sm font-bold text-stone-800 dark:text-stone-200">{c.category}</span>
-                          <div className="text-right">
-                            <p className="text-xs font-black text-stone-800 dark:text-stone-200">{c.ordersCount} órdenes</p>
-                            <p className="text-[11px] text-stone-400 font-medium">{formatCurrency(c.revenue)}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : <EmptyChart msg="Sin ventas por categoría en este período" />}
+                <ChartCard title="Ventas por categoría" subtitle={`Últimos ${activePeriod} días — ordenado por monto`}>
+                  {categoryData.length > 0 && categoryBarOption
+                    ? <EChart option={categoryBarOption} style={{ height: Math.max(160, categoryData.length * 44) }} />
+                    : <EmptyChart msg="Sin ventas por categoría en este período" />}
                 </ChartCard>
               </div>
             )}
