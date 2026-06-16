@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 import { getProducts, disableProduct, enableProduct } from "@/services/productsService";
 import type { Product } from "@/services/productsService";
-import { DevTag } from "@/components/DevTag";
 
 function buildPages(current: number, total: number): (number | "...")[] {
   if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);

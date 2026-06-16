@@ -195,14 +195,21 @@ export const DetalleOrden = () => {
     return (
       <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
         <Header showNav />
-        <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8 flex flex-col pt-8 dark:bg-gray-950">
-          <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-[#1e1e1e] hover:opacity-80 self-start mb-8">
-            <ArrowLeft />
-            <span className="font-medium text-xl">Volver</span>
-          </button>
-          <div className="bg-red-50 border border-red-200 text-red-700 p-6 rounded-xl text-center">
-            {error || "Orden no encontrada"}
+        <div className="flex-1 flex flex-col items-center justify-center px-6 py-16">
+          <div className="w-16 h-16 bg-red-100 dark:bg-red-950/40 rounded-2xl flex items-center justify-center mb-4">
+            <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
           </div>
+          <h2 className="text-lg font-black text-stone-900 dark:text-stone-100 mb-1 tracking-tight">No se pudo cargar la orden</h2>
+          <p className="text-sm text-stone-500 dark:text-stone-400 mb-6 text-center max-w-sm">{error || "Orden no encontrada"}</p>
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 rounded-xl text-sm font-bold hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors"
+          >
+            <ArrowLeft />
+            Volver
+          </button>
         </div>
       </div>
     );
@@ -212,76 +219,76 @@ export const DetalleOrden = () => {
     <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
       <Header showNav />
 
-      <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8 dark:bg-gray-950">
+      <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8">
         <div className="w-full max-w-[1500px] mx-auto px-2 md:px-4 xl:px-6 pt-5 md:pt-8">
-          <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-[#1e1e1e] hover:opacity-80 transition-opacity">
+          <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 text-stone-800 dark:text-stone-200 hover:text-orange-700 dark:hover:text-orange-400 transition-colors">
             <ArrowLeft />
-            <span className="font-medium text-[#1e1e1e] text-2xl leading-7">Volver</span>
+            <span className="font-medium text-2xl leading-7">Volver</span>
           </button>
 
-          <h1 className="text-[#1e1e1e] text-[38px] md:text-[44px] font-semibold mt-6 leading-tight">
+          <h1 className="text-stone-900 dark:text-stone-100 text-[38px] md:text-[44px] font-semibold mt-6 leading-tight">
             Orden #{order.id}
           </h1>
 
           <div className="grid grid-cols-1 xl:grid-cols-[1.65fr_0.85fr] gap-8 xl:gap-10 mt-7">
             <div className="flex flex-col gap-6 md:gap-8">
-              <section className="rounded-2xl border border-stone-200 shadow-sm bg-white p-6 md:p-8 lg:p-10">
-                <h2 className="font-semibold text-stone-900 text-[30px] md:text-[34px] leading-tight mb-5">
+              <section className="rounded-2xl border border-stone-200 dark:border-stone-700 shadow-sm bg-white dark:bg-gray-900 p-6 md:p-8 lg:p-10">
+                <h2 className="font-semibold text-stone-900 dark:text-stone-100 text-[30px] md:text-[34px] leading-tight mb-5">
                   Productos
                 </h2>
 
                 <div className="flex flex-col gap-6 md:gap-7">
                   {order.items && order.items.length > 0 ? order.items.map((item, idx) => (
                     <div key={idx} className="grid grid-cols-[96px_1fr] md:grid-cols-[124px_1fr] gap-4 md:gap-5 items-start">
-                      <div className="w-[96px] h-[96px] md:w-[124px] md:h-[124px] rounded-lg bg-stone-100 border border-stone-200 flex items-center justify-center">
+                      <div className="w-[96px] h-[96px] md:w-[124px] md:h-[124px] rounded-lg bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-center">
                         <Package className="w-8 h-8 text-stone-400" />
                       </div>
                       <div>
-                        <p className="font-normal text-[#1e1e1e] text-[22px] md:text-[26px] leading-tight max-w-[40ch] xl:max-w-[48ch]">
+                        <p className="font-normal text-stone-800 dark:text-stone-200 text-[22px] md:text-[26px] leading-tight max-w-[40ch] xl:max-w-[48ch]">
                           {item.nombre}
                         </p>
-                        <p className="font-[500] text-[#1e1e1e] text-[34px] md:text-[40px] tracking-[-0.3px] leading-none mt-4">
+                        <p className="font-[500] text-stone-900 dark:text-stone-100 text-[34px] md:text-[40px] tracking-[-0.3px] leading-none mt-4">
                           {item.precioUnitario}
                         </p>
-                        <p className="font-normal text-[#1e1e1e] text-xl md:text-[24px] leading-tight mt-2">
+                        <p className="font-normal text-stone-600 dark:text-stone-400 text-xl md:text-[24px] leading-tight mt-2">
                           {item.cantidad} unidades
                         </p>
                       </div>
                     </div>
                   )) : (
-                    <p className="text-stone-500">No hay items en esta orden.</p>
+                    <p className="text-stone-500 dark:text-stone-400">No hay items en esta orden.</p>
                   )}
 
-                  <p className="font-bold text-[#1e1e1e] text-[40px] md:text-[48px] leading-none mt-1 border-t border-stone-100 pt-6">
+                  <p className="font-bold text-stone-900 dark:text-stone-100 text-[40px] md:text-[48px] leading-none mt-1 border-t border-stone-100 dark:border-stone-800 pt-6">
                     Total: {order.monto}
                   </p>
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-stone-200 shadow-sm bg-white p-6 md:p-8 lg:p-10">
-                <div className="pb-6 border-b border-stone-200">
-                  <h3 className="font-semibold text-stone-900 text-[30px] md:text-[34px] leading-tight">
+              <section className="rounded-2xl border border-stone-200 dark:border-stone-700 shadow-sm bg-white dark:bg-gray-900 p-6 md:p-8 lg:p-10">
+                <div className="pb-6 border-b border-stone-200 dark:border-stone-800">
+                  <h3 className="font-semibold text-stone-900 dark:text-stone-100 text-[30px] md:text-[34px] leading-tight">
                     Vendedor
                   </h3>
                   <div className="mt-3 flex items-center gap-3">
-                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-white border border-stone-300 flex items-center justify-center text-[11px] font-bold text-stone-700">
+                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-600 flex items-center justify-center text-[11px] font-bold text-stone-700 dark:text-stone-300">
                       {(order.vendedor || "V").charAt(0).toUpperCase()}
                     </div>
-                    <span className="font-medium text-[#1e1e1e] text-2xl md:text-[28px] leading-tight">
+                    <span className="font-medium text-stone-800 dark:text-stone-200 text-2xl md:text-[28px] leading-tight">
                       {order.vendedor}
                     </span>
                   </div>
                 </div>
 
                 <div className="pt-6">
-                  <h3 className="font-semibold text-stone-900 text-[30px] md:text-[34px] leading-tight">
+                  <h3 className="font-semibold text-stone-900 dark:text-stone-100 text-[30px] md:text-[34px] leading-tight">
                     Comprador
                   </h3>
                   <div className="mt-3 flex items-center gap-3">
-                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-white border border-stone-300 flex items-center justify-center text-[11px] font-bold text-amber-900">
+                    <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-600 flex items-center justify-center text-[11px] font-bold text-amber-900 dark:text-amber-400">
                       {(order.comprador || "C").charAt(0).toUpperCase()}
                     </div>
-                    <span className="font-medium text-[#1e1e1e] text-2xl md:text-[28px] leading-tight">
+                    <span className="font-medium text-stone-800 dark:text-stone-200 text-2xl md:text-[28px] leading-tight">
                       {order.comprador}
                     </span>
                   </div>
@@ -290,8 +297,8 @@ export const DetalleOrden = () => {
             </div>
 
             <aside className="flex flex-col gap-6 md:gap-8">
-              <section className="rounded-2xl border border-stone-200 shadow-sm bg-white p-6 md:p-8 lg:p-10">
-                <h2 className="font-semibold text-stone-900 text-[30px] md:text-[34px] leading-tight mb-5 md:mb-7">
+              <section className="rounded-2xl border border-stone-200 dark:border-stone-700 shadow-sm bg-white dark:bg-gray-900 p-6 md:p-8 lg:p-10">
+                <h2 className="font-semibold text-stone-900 dark:text-stone-100 text-[30px] md:text-[34px] leading-tight mb-5 md:mb-7">
                   Estado
                 </h2>
 
@@ -329,7 +336,7 @@ export const DetalleOrden = () => {
                           )}
 
                           <div
-                            className="absolute -left-12 top-0 w-9 h-9 rounded-full border flex items-center justify-center bg-white"
+                            className="absolute -left-12 top-0 w-9 h-9 rounded-full border flex items-center justify-center bg-white dark:bg-gray-900"
                             style={{
                               backgroundColor: circleColor,
                               borderColor: !isPending && step.status === "enviada" ? "#C2410C" : circleColor,
@@ -341,7 +348,7 @@ export const DetalleOrden = () => {
                           <div>
                             <p
                               className={`text-lg md:text-[23px] leading-tight ${
-                                isActive ? "font-bold" : isPending ? "text-stone-500" : "text-[#1e1e1e] font-medium"
+                                isActive ? "font-bold" : isPending ? "text-stone-400 dark:text-stone-500" : "text-stone-800 dark:text-stone-200 font-medium"
                               }`}
                               style={isActive ? { color: stepColor } : undefined}
                             >
