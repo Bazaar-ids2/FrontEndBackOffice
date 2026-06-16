@@ -145,8 +145,47 @@ export const DetalleOrden = () => {
     return (
       <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
         <Header showNav />
-        <div className="flex-1 flex items-center justify-center">
-          <span className="text-stone-500 dark:text-stone-400 text-lg">Cargando orden...</span>
+        <div className="flex-1 w-full px-4 md:px-8 xl:px-10 pb-8">
+          <div className="w-full max-w-[1500px] mx-auto px-2 md:px-4 xl:px-6 pt-8">
+            <div className="skeleton h-6 w-24 rounded-lg mb-8" />
+            <div className="skeleton h-10 w-56 rounded-xl mb-8" />
+            <div className="grid grid-cols-1 xl:grid-cols-[1.65fr_0.85fr] gap-8">
+              <div className="flex flex-col gap-6">
+                <div className="rounded-2xl border border-stone-200 dark:border-stone-700 p-8 flex flex-col gap-6">
+                  <div className="skeleton h-7 w-32 rounded-lg" />
+                  {[0, 1].map(i => (
+                    <div key={i} className="flex gap-5">
+                      <div className="skeleton w-24 h-24 rounded-lg flex-shrink-0" />
+                      <div className="flex flex-col gap-3 flex-1 pt-1">
+                        <div className="skeleton h-5 w-3/4 rounded-lg" />
+                        <div className="skeleton h-8 w-1/3 rounded-lg" />
+                        <div className="skeleton h-4 w-1/4 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-2xl border border-stone-200 dark:border-stone-700 p-8 flex flex-col gap-5">
+                  <div className="skeleton h-7 w-28 rounded-lg" />
+                  <div className="flex items-center gap-3">
+                    <div className="skeleton w-10 h-10 rounded-full" />
+                    <div className="skeleton h-6 w-40 rounded-lg" />
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-stone-200 dark:border-stone-700 p-8 flex flex-col gap-5">
+                <div className="skeleton h-7 w-24 rounded-lg" />
+                {[0, 1, 2, 3].map(i => (
+                  <div key={i} className="flex items-center gap-3 pl-12">
+                    <div className="skeleton w-9 h-9 rounded-full -ml-12" />
+                    <div className="flex flex-col gap-1.5 flex-1">
+                      <div className="skeleton h-5 rounded-lg" style={{ width: `${50 + i * 12}%` }} />
+                      <div className="skeleton h-3.5 w-24 rounded-lg" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     );

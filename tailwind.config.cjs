@@ -4,6 +4,7 @@ module.exports = {
   content: ["./index.html", "./src/**/*.{html,js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      borderWidth: { '3': '3px' },
       fontFamily: {
         "HTML-to-figma-inter-11-regular":
           "var(--HTML-to-figma-inter-11-regular-font-family)",
