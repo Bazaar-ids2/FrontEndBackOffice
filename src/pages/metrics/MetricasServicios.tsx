@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Header } from "@/components/layout/Header";
 import { EChart } from "@/components/EChart";
 import {
@@ -164,6 +165,82 @@ function multiLineOption(
   };
 }
 
+// ─── Tooltip (portal-based — avoids overflow:hidden clipping) ─────────────────
+function Tooltip({ text, children }: { text: string; children: React.ReactNode }) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+
+  const show = () => {
+    if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect());
+  };
+  const hide = () => setRect(null);
+
+  const tooltipStyle: React.CSSProperties = rect
+    ? {
+        position: "fixed",
+        // Try to center above the icon; clamp to viewport edges
+        left: Math.min(
+          Math.max(8, rect.left + rect.width / 2 - 112),
+          window.innerWidth - 232
+        ),
+        top: rect.top - 8,
+        transform: "translateY(-100%)",
+        zIndex: 9999,
+        width: 224,
+        background: "rgba(23, 23, 23, 0.97)",
+        color: "#f5f5f5",
+        fontSize: 11,
+        fontWeight: 500,
+        lineHeight: 1.5,
+        padding: "8px 12px",
+        borderRadius: 10,
+        boxShadow: "0 8px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.2)",
+        pointerEvents: "none",
+        whiteSpace: "normal",
+        backdropFilter: "blur(4px)",
+        border: "1px solid rgba(255,255,255,0.08)",
+      }
+    : {};
+
+  return (
+    <>
+      <span
+        ref={triggerRef}
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        className="inline-flex cursor-help"
+      >
+        {children}
+      </span>
+      {rect &&
+        createPortal(
+          <div style={tooltipStyle}>{text}</div>,
+          document.body
+        )}
+    </>
+  );
+}
+
+function InfoIcon({ tip }: { tip: string }) {
+  return (
+    <Tooltip text={tip}>
+      <svg
+        className="w-3 h-3 text-stone-400 hover:text-stone-600 transition-colors flex-shrink-0"
+        viewBox="0 0 20 20"
+        fill="currentColor"
+      >
+        <path
+          fillRule="evenodd"
+          d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+          clipRule="evenodd"
+        />
+      </svg>
+    </Tooltip>
+  );
+}
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 function statusColor(s: ServiceHealth["status"]) {
   return s === "up" ? "#10b981" : s === "down" ? "#ef4444" : "#94a3b8";
@@ -172,110 +249,171 @@ function statusColor(s: ServiceHealth["status"]) {
 function ServiceCard({ s }: { s: ServiceHealth }) {
   const pct = s.memUsedMb && s.memTotalMb && s.memTotalMb > 0
     ? Math.round((s.memUsedMb / s.memTotalMb) * 100) : null;
-  const fmtMb = (v: number | null) => v === null ? "—" : v >= 1024 ? `${(v/1024).toFixed(1)}GB` : `${v}MB`;
-  
-  const cpuAlert = s.cpuPct !== null && s.cpuPct > 80;
+  const fmtMb = (v: number | null) => v === null ? "—" : v >= 1024 ? `${(v/1024).toFixed(1)} GB` : `${v} MB`;
+
+  const cpuAlert  = s.cpuPct !== null && s.cpuPct > 80;
   const heapAlert = pct !== null && pct > 85;
-  const hasAlert = (s.status === "down") || cpuAlert || heapAlert;
+  const hasAlert  = s.status === "down" || cpuAlert || heapAlert;
+
+  const barPct   = pct !== null ? pct : s.memUsedMb !== null ? Math.min(100, Math.round((s.memUsedMb / 512) * 100)) : 0;
+  const barColor = barPct > 85 ? "#ef4444" : barPct > 65 ? "#f59e0b" : "#10b981";
+
+  const RUNTIME_STYLES: Record<string, { bg: string; color: string; label: string }> = {
+    jvm:    { bg: "#fef3c7", color: "#92400e", label: "JVM" },
+    python: { bg: "#ede9fe", color: "#5b21b6", label: "Python" },
+    node:   { bg: "#e0f2fe", color: "#0369a1", label: "Node.js" },
+  };
+  const rt = RUNTIME_STYLES[s.runtime] ?? RUNTIME_STYLES.jvm;
+  const concLabel = s.runtime === "node" ? "Handles" : s.runtime === "jvm" ? "Threads" : "Workers";
+
+  const METRIC_TIPS: Record<string, string> = {
+    Uptime:   "Tiempo que el servicio lleva corriendo sin reinicios desde la última vez que fue iniciado.",
+    CPU:      "Porcentaje de CPU que consume el proceso. Valores > 80% sostenidos indican saturación.",
+    Threads:  "Cantidad de hilos JVM activos. Más hilos = mayor concurrencia, pero también más memoria.",
+    Handles:  "Handles activos de Node.js (sockets, archivos, timers). Refleja la concurrencia del event loop.",
+    Workers:  "Procesos/workers activos del servicio Python. Generalmente 1 en modo single-process.",
+    Scrape:   "Tiempo que tardó Prometheus en recolectar las métricas de este servicio en el último scrape.",
+  };
 
   return (
-    <div className="group bg-white rounded-2xl border border-stone-200 p-5 flex flex-col gap-4 hover:-translate-y-1 hover:shadow-xl hover:shadow-stone-200/50 transition-all duration-300 relative overflow-hidden">
-      {/* Top accent line using jobColor to match charts */}
-      <div className="absolute top-0 left-0 right-0 h-1.5" style={{ background: jobColor(s.job) }} />
-      
+    <div className="group bg-white rounded-2xl border border-stone-200 flex flex-col hover:-translate-y-1 hover:shadow-xl hover:shadow-stone-200/60 transition-all duration-300 relative overflow-hidden">
+      {/* Top accent bar */}
+      <div className="h-1.5 w-full rounded-t-2xl" style={{ background: jobColor(s.job) }} />
+
+      {/* Alert pulse — top right */}
       {hasAlert && (
-        <div className="absolute top-4 right-4 w-2 h-2 rounded-full animate-ping" 
-          style={{ background: heapAlert || cpuAlert ? "#f59e0b" : "#ef4444" }} />
+        <span className="absolute top-4 right-4 flex h-3 w-3">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+            style={{ background: cpuAlert || heapAlert ? "#f59e0b" : "#ef4444" }} />
+          <span className="relative inline-flex rounded-full h-3 w-3"
+            style={{ background: cpuAlert || heapAlert ? "#f59e0b" : "#ef4444" }} />
+        </span>
       )}
 
-      <div className="flex items-start justify-between gap-3 mt-1">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full shadow-sm flex-shrink-0" style={{ background: jobColor(s.job) }} />
-            <p className="text-base font-bold text-stone-900 tracking-tight leading-tight truncate">{s.name}</p>
+      <div className="p-5 flex flex-col gap-4 flex-1">
+        {/* Header: name + status badge */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: jobColor(s.job) }} />
+              <p className="text-sm font-black text-stone-900 tracking-tight truncate">{s.name}</p>
+            </div>
+            <div className="flex items-center gap-1.5 ml-[18px]">
+              <p className="text-[10px] text-stone-400 font-medium truncate">{s.job}</p>
+              {/* Runtime pill */}
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                style={{ background: rt.bg, color: rt.color }}>{rt.label}</span>
+            </div>
           </div>
-          <p className="text-[11px] text-stone-500 font-medium truncate mt-0.5 ml-4">{s.job}</p>
+          <span className="text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1 flex-shrink-0 border"
+            style={{
+              background: s.status === "up" ? "#ecfdf5" : s.status === "down" ? "#fef2f2" : "#f1f5f9",
+              color:      s.status === "up" ? "#047857" : s.status === "down" ? "#b91c1c" : "#475569",
+              borderColor: s.status === "up" ? "#a7f3d0" : s.status === "down" ? "#fecaca" : "#cbd5e1",
+            }}>
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(s.status) }} />
+            {s.status === "up" ? "ONLINE" : s.status === "down" ? "OFFLINE" : "N/A"}
+          </span>
         </div>
-        <span className="text-[10px] font-bold px-2.5 py-1 rounded-full flex-shrink-0 flex items-center gap-1.5 shadow-sm"
-          style={{
-            background: s.status === "up" ? "#ecfdf5" : s.status === "down" ? "#fef2f2" : "#f1f5f9",
-            color: s.status === "up" ? "#047857" : s.status === "down" ? "#b91c1c" : "#475569",
-            border: `1px solid ${s.status === "up" ? "#a7f3d0" : s.status === "down" ? "#fecaca" : "#cbd5e1"}`,
-          }}>
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(s.status) }} />
-          {s.status === "up" ? "ONLINE" : s.status === "down" ? "OFFLINE" : "N/A"}
-        </span>
-      </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-        {[
-          ["Uptime",   s.uptime ?? "—"],
-          ["CPU",      s.cpuPct !== null ? `${s.cpuPct}%` : "—"],
-          ["Threads",  s.threads !== null ? String(s.threads) : "—"],
-          ["Scrape",   s.scrapeMs !== null ? `${s.scrapeMs}ms` : "—"],
-        ].map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-0.5">
-            <span className="text-[10px] uppercase tracking-widest text-stone-500 font-bold">{label}</span>
-            <span className="text-sm font-semibold text-stone-800">{value}</span>
-          </div>
-        ))}
-      </div>
+        {/* Stats grid */}
+        <div className="grid grid-cols-2 gap-3">
+          {([
+            ["Uptime",    s.uptime ?? "—"],
+            ["CPU",       s.cpuPct !== null ? `${s.cpuPct}%` : "—"],
+            [concLabel,   s.threads !== null ? String(s.threads) : "—"],
+            ["Scrape",    s.scrapeMs !== null ? `${s.scrapeMs} ms` : "—"],
+          ] as [string, string][]).map(([label, value]) => (
+            <div key={label} className="flex flex-col gap-1 bg-stone-50 rounded-xl p-2.5">
+              <div className="flex items-center gap-1">
+                <span className="text-[9px] uppercase tracking-widest text-stone-500 font-bold">{label}</span>
+                <InfoIcon tip={METRIC_TIPS[label] ?? ""} pos="top" />
+              </div>
+              <span className={`text-sm font-black tracking-tight ${
+                label === "CPU" && cpuAlert ? "text-red-600" :
+                label === "CPU" && s.cpuPct !== null && s.cpuPct > 60 ? "text-amber-600" :
+                "text-stone-800"
+              }`}>{value}</span>
+            </div>
+          ))}
+        </div>
 
-      {s.memUsedMb !== null && (
-        <div className="mt-1">
-          <div className="flex justify-between items-end mb-1.5">
-            <span className="text-[10px] uppercase tracking-widest text-stone-500 font-bold">Memoria</span>
-            <div className="text-right">
-              {pct !== null ? (
-                <>
-                  <span className={`text-[10px] font-bold ${pct > 85 ? "text-red-600" : "text-stone-600 dark:text-stone-400"}`}>{pct}%</span>
-                  <span className="text-[9px] text-stone-500 dark:text-stone-400 font-medium ml-1">({fmtMb(s.memUsedMb)} / {fmtMb(s.memTotalMb)})</span>
-                </>
-              ) : (
-                <span className="text-[10px] font-bold text-stone-600 dark:text-stone-400">{fmtMb(s.memUsedMb)} RSS</span>
-              )}
+        {/* Memory bar */}
+        {s.memUsedMb !== null && (
+          <div>
+            <div className="flex justify-between items-center mb-1.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[9px] uppercase tracking-widest text-stone-500 font-bold">Memoria</span>
+                <InfoIcon tip={
+                  s.runtime === "jvm"
+                    ? "JVM Heap: memoria del heap de la máquina virtual Java. Se muestra usada / máxima configurada."
+                    : s.runtime === "python"
+                    ? "RSS (Resident Set Size): memoria física total del proceso Python. No tiene límite de heap definido, la barra es relativa a 512 MB."
+                    : "Node.js Heap: memoria del heap de V8. Se muestra usada / total asignada al heap."
+                } pos="top" />
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
+                  style={{ background: rt.bg, color: rt.color }}>
+                  {s.runtime === "jvm" ? "JVM Heap" : s.runtime === "python" ? "RSS" : "Node Heap"}
+                </span>
+              </div>
+              <div className="text-right">
+                {pct !== null ? (
+                  <>
+                    <span className={`text-[10px] font-bold ${pct > 85 ? "text-red-600" : "text-stone-700"}`}>{pct}%</span>
+                    <span className="text-[9px] text-stone-400 ml-1">({fmtMb(s.memUsedMb)} / {fmtMb(s.memTotalMb)})</span>
+                  </>
+                ) : (
+                  <span className="text-[10px] font-bold text-stone-700">{fmtMb(s.memUsedMb)}</span>
+                )}
+              </div>
             </div>
+            <div className="h-2 bg-stone-100 rounded-full overflow-hidden">
+              <div className="h-full rounded-full transition-all duration-1000 ease-out"
+                style={{ width: `${barPct}%`, background: barColor }} />
+            </div>
+            {pct === null && (
+              <p className="text-[8px] text-stone-400 mt-0.5 text-right">barra relativa a ~512 MB</p>
+            )}
           </div>
-          {pct !== null ? (
-            <div className="h-1.5 bg-stone-200 dark:bg-stone-700 rounded-full overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-1000 ease-out"
-                style={{ 
-                  width: `${pct}%`, 
-                  background: pct > 85 ? "#ef4444" : pct > 65 ? "#f59e0b" : "#10b981",
-                  boxShadow: "inset 0 1px 2px rgba(0,0,0,0.1)"
-                }} />
+        )}
+
+        {/* Footer metrics */}
+        <div className="flex flex-col gap-2 pt-3 border-t border-stone-100 mt-auto">
+          {s.httpRequestsTotal !== null && (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1">
+                <span className="text-[9px] uppercase tracking-widest text-stone-400 font-bold">Total Requests</span>
+                <InfoIcon tip="Total acumulado histórico de HTTP requests que procesó este servicio desde que Prometheus lo monitorea." pos="top" />
+              </div>
+              <span className="text-xs text-orange-600 font-black tabular-nums">{s.httpRequestsTotal.toLocaleString("es-AR")}</span>
             </div>
-          ) : (
-            <div className="h-1.5 bg-stone-200 dark:bg-stone-700 rounded-full overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-1000 ease-out"
-                style={{ width: "100%", background: "#6366f1", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.1)" }} />
+          )}
+          {s.eventLoopLagMs !== null && (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[9px] uppercase tracking-widest text-stone-400 font-bold">Event Loop Lag</span>
+                <InfoIcon tip="Exclusivo de Node.js. Mide cuánto demora el event loop en procesar un tick. < 10ms es excelente, 10–100ms es aceptable, > 100ms indica bloqueo del hilo principal." pos="top" />
+                <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100">Node.js</span>
+              </div>
+              <span className={`text-xs font-black tabular-nums ${
+                s.eventLoopLagMs > 100 ? "text-red-600" : s.eventLoopLagMs > 30 ? "text-amber-600" : "text-emerald-600"
+              }`}>{s.eventLoopLagMs} ms</span>
             </div>
           )}
         </div>
-      )}
-
-      {s.httpRequestsTotal !== null && (
-        <div className="pt-3 border-t border-stone-100 flex items-center justify-between">
-          <span className="text-[10px] uppercase tracking-widest text-stone-400 font-bold">Total Req</span>
-          <span className="text-xs text-orange-600 font-black tracking-tight">{s.httpRequestsTotal.toLocaleString("es-AR")}</span>
-        </div>
-      )}
-
-      {s.eventLoopLagMs !== null && (
-        <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between">
-          <span className="text-[10px] uppercase tracking-widest text-stone-400 font-bold">Event Loop Lag</span>
-          <span className="text-xs text-violet-600 font-black tracking-tight">{s.eventLoopLagMs}ms</span>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
 
-function ChartCard({ title, subtitle, children, colSpan = 1 }: { title: string; subtitle?: string; children: React.ReactNode; colSpan?: number }) {
+function ChartCard({ title, subtitle, tooltip, children, colSpan = 1 }: { title: string; subtitle?: string; tooltip?: string; children: React.ReactNode; colSpan?: number }) {
   return (
     <div className={`bg-white rounded-2xl border border-stone-200 p-5 flex flex-col hover:shadow-lg hover:shadow-stone-200/40 transition-all duration-300 xl:col-span-${colSpan}`}>
       <div className="mb-4">
-        <h2 className="text-base font-black text-stone-900 tracking-tight">{title}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-black text-stone-900 tracking-tight">{title}</h2>
+          {tooltip && <InfoIcon tip={tooltip} pos="right" />}
+        </div>
         {subtitle && <p className="text-[11px] text-stone-500 mt-0.5 font-medium">{subtitle}</p>}
       </div>
       <div className="flex-1 w-full relative">
@@ -285,31 +423,40 @@ function ChartCard({ title, subtitle, children, colSpan = 1 }: { title: string; 
   );
 }
 
-function KpiCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent: string }) {
+function KpiCard({ label, value, sub, accent, tooltip }: { label: string; value: string; sub?: string; accent: string; tooltip?: string }) {
   return (
     <div className="group bg-white rounded-2xl border border-stone-200 p-5 flex flex-col gap-2 hover:-translate-y-1 hover:shadow-xl hover:shadow-stone-200/50 transition-all duration-300 relative overflow-hidden">
       <div className="absolute top-0 left-0 w-1.5 h-full" style={{ background: accent }} />
-      <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest pl-2">{label}</p>
+      <div className="flex items-center gap-1.5 pl-2">
+        <p className="text-[10px] font-bold text-stone-500 uppercase tracking-widest">{label}</p>
+        {tooltip && <InfoIcon tip={tooltip} pos="bottom" />}
+      </div>
       <p className="text-3xl font-black text-stone-900 tracking-tighter pl-2 group-hover:scale-105 transform origin-left transition-transform duration-300">{value}</p>
       {sub && <p className="text-[10px] text-stone-600 font-medium leading-snug pl-2 mt-1">{sub}</p>}
     </div>
   );
 }
 
-function InfraStatusCard({ name, status }: { name: string; status: "up" | "down" | "unknown" }) {
-  const statusColor = status === "up" ? "#10b981" : status === "down" ? "#ef4444" : "#94a3b8";
-  const statusBg = status === "up" ? "#ecfdf5" : status === "down" ? "#fef2f2" : "#f1f5f9";
-  const statusText = status === "up" ? "#047857" : status === "down" ? "#991b1b" : "#64748b";
-  
+function InfraStatusCard({ name, status, desc }: { name: string; status: "up" | "down" | "unknown"; desc?: string }) {
+  const sColor  = status === "up" ? "#10b981" : status === "down" ? "#ef4444" : "#94a3b8";
+  const sBg     = status === "up" ? "#ecfdf5" : status === "down" ? "#fef2f2" : "#f1f5f9";
+  const sText   = status === "up" ? "#047857" : status === "down" ? "#991b1b" : "#64748b";
+  const sBorder = status === "up" ? "#a7f3d0" : status === "down" ? "#fecaca" : "#cbd5e1";
+
   return (
-    <div className="bg-white rounded-2xl border border-stone-200 p-4 flex items-center justify-between hover:shadow-md dark:hover:shadow-lg transition-all">
-      <div className="flex items-center gap-3">
-        <div className="w-2 h-2 rounded-full animate-pulse" style={{ background: statusColor }} />
-        <span className="text-sm font-bold text-stone-900">{name}</span>
+    <div className="bg-white rounded-2xl border border-stone-200 p-4 flex items-center justify-between hover:shadow-md transition-all">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: sBg }}>
+          <div className="w-2.5 h-2.5 rounded-full" style={{ background: sColor }} />
+        </div>
+        <div className="min-w-0">
+          <span className="text-sm font-bold text-stone-900 block">{name}</span>
+          {desc && <span className="text-[10px] font-medium text-stone-400 leading-tight block truncate">{desc}</span>}
+        </div>
       </div>
-      <span className="px-3 py-1 rounded-full text-xs font-bold"
-        style={{ background: statusBg, color: statusText }}>
-        {status.toUpperCase()}
+      <span className="px-3 py-1.5 rounded-full text-[10px] font-bold border flex-shrink-0 ml-3"
+        style={{ background: sBg, color: sText, borderColor: sBorder }}>
+        {status === "up" ? "● ONLINE" : status === "down" ? "● OFFLINE" : "● N/A"}
       </span>
     </div>
   );
@@ -351,7 +498,9 @@ export const MetricasServicios = () => {
   const [prom, setProm] = useState<PromMetrics | null>(null);
   const [promLoading, setPromLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [countdown, setCountdown] = useState(60);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cdTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const range = RANGE_OPTIONS[rangeIdx];
 
@@ -479,11 +628,16 @@ export const MetricasServicios = () => {
   }, [range]);
 
   useEffect(() => {
-    loadServices(); 
+    loadServices();
     loadInfra();
     loadProm();
-    timer.current = setInterval(() => { loadServices(); loadInfra(); loadProm(); }, 60_000);
-    return () => { if (timer.current) clearInterval(timer.current); };
+    setCountdown(60);
+    timer.current = setInterval(() => { loadServices(); loadInfra(); loadProm(); setCountdown(60); }, 60_000);
+    cdTimer.current = setInterval(() => setCountdown(c => Math.max(0, c - 1)), 1_000);
+    return () => {
+      if (timer.current) clearInterval(timer.current);
+      if (cdTimer.current) clearInterval(cdTimer.current);
+    };
   }, [loadServices, loadInfra, loadProm]);
 
   // ── Chart options ──────────────────────────────────────────────────────────
@@ -596,33 +750,42 @@ export const MetricasServicios = () => {
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-stone-100 dark:bg-stone-800/50 rounded-full mb-3 border border-stone-200 dark:border-stone-700">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-stone-100 rounded-full mb-3 border border-stone-200">
               <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-              <span className="text-[10px] font-bold text-stone-600 dark:text-stone-400 uppercase tracking-widest">Live Monitoring</span>
+              <span className="text-[10px] font-bold text-stone-600 uppercase tracking-widest">Live Monitoring</span>
             </div>
-            <h1 className="text-3xl font-black text-stone-900 dark:text-stone-100 tracking-tight">Infraestructura y Servicios</h1>
-            <p className="text-sm text-stone-500 dark:text-stone-400 mt-1 font-medium">Panel de control de salud y rendimiento del ecosistema de microservicios</p>
+            <h1 className="text-3xl font-black text-stone-900 tracking-tight">Infraestructura y Servicios</h1>
+            <p className="text-sm text-stone-500 mt-1 font-medium">Panel de control de salud y rendimiento del ecosistema de microservicios</p>
           </div>
-          
+
           <div className="flex flex-col items-end gap-3">
-            {lastRefresh && (
-              <span className="text-[10px] font-bold text-stone-500 dark:text-stone-400 uppercase tracking-widest">
-                Última act: {lastRefresh.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-              </span>
-            )}
+            {/* Refresh countdown + timestamp */}
+            <div className="flex items-center gap-3">
+              {lastRefresh && (
+                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
+                  Actualizado: {lastRefresh.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                </span>
+              )}
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] font-bold text-stone-500 tabular-nums">Próx. en {countdown}s</span>
+              </div>
+            </div>
+            {/* Range selector */}
             <div className="flex items-center gap-2 bg-stone-50 rounded-xl border border-stone-200 p-1 shadow-sm">
               {RANGE_OPTIONS.map((opt, i) => (
                 <button key={opt.label} onClick={() => setRangeIdx(i)}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    rangeIdx === i 
-                      ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md" 
-                      : "text-stone-500 hover:text-stone-900 hover:bg-stone-100"}}`}>
+                    rangeIdx === i
+                      ? "bg-stone-900 text-white shadow-md"
+                      : "text-stone-500 hover:text-stone-900 hover:bg-stone-100"
+                  }`}>
                   {opt.label}
                 </button>
               ))}
-              <div className="w-px h-6 bg-stone-200 dark:bg-stone-700 mx-1" />
-              <button onClick={() => { loadServices(); loadInfra(); loadProm(); }}
-                className="p-1.5 rounded-lg text-stone-400 dark:text-stone-600 hover:text-orange-600 dark:hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-all"
+              <div className="w-px h-6 bg-stone-200 mx-1" />
+              <button onClick={() => { loadServices(); loadInfra(); loadProm(); setCountdown(60); }}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-orange-600 hover:bg-orange-50 transition-all"
                 title="Forzar actualización">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -636,15 +799,19 @@ export const MetricasServicios = () => {
         {prom && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
             <KpiCard label="Servicios Online" accent="#10b981"
+              tooltip="Cantidad de microservicios que Prometheus reporta como UP en este momento. Se obtiene de la métrica 'up' de cada job."
               value={prom.upCount !== null ? `${Math.round(prom.upCount)} / ${SERVICES.length}` : "—"}
               sub={SERVICES.length === Math.round(prom.upCount ?? 0) ? "Todos los sistemas operativos" : "Hay servicios fuera de línea"} />
             <KpiCard label="Requests Globales" accent="#f97316"
+              tooltip="Total histórico acumulado de HTTP requests procesados por todos los microservicios desde que Prometheus comenzó a monitorearlos."
               value={prom.totalRequests !== null ? Math.round(prom.totalRequests).toLocaleString("es-AR") : "—"}
               sub="Acumulado histórico total" />
             <KpiCard label="Latencia P99 Global" accent="#8b5cf6"
+              tooltip="Percentil 99 de la latencia de respuesta del user-service. Significa que el 99% de los requests se resuelven en menos de este tiempo. Un P99 alto indica cuellos de botella ocasionales."
               value={prom.p99Latency !== null ? `${prom.p99Latency} ms` : "—"}
               sub="El 99% de los requests son más rápidos que esto" />
             <KpiCard label="Resolución del Rango" accent="#0ea5e9"
+              tooltip="Período de tiempo seleccionado para los gráficos históricos. Los datos se agregan en ventanas del tamaño del 'step' para reducir la cantidad de puntos graficados."
               value={range.label}
               sub={`Puntos de datos agregados cada ${range.step} segundos`} />
           </div>
@@ -653,20 +820,25 @@ export const MetricasServicios = () => {
         {/* Infrastructure Status */}
         <div className="mb-8">
           <div className="flex items-center gap-2 mb-4">
-            <h2 className="text-lg font-black text-stone-900 dark:text-stone-100 tracking-tight">Estado de Infraestructura</h2>
+            <h2 className="text-lg font-black text-stone-900 tracking-tight">Estado de Infraestructura</h2>
+            <InfoIcon tip="Servicios de soporte que usan los microservicios: Redis (cache y sesiones), MongoDB (base de datos principal), RabbitMQ (mensajería asíncrona). El estado se obtiene de métricas expuestas por notifications-service." />
             {infraLoading && (
               <div className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
             )}
           </div>
           {infraStatus ? (
             <div className="grid gap-3 sm:grid-cols-3">
-              <InfraStatusCard name="Redis" status={infraStatus.redis.status} />
-              <InfraStatusCard name="MongoDB" status={infraStatus.mongodb.status} />
-              <InfraStatusCard name="RabbitMQ" status={infraStatus.rabbitmq.status} />
+              <InfraStatusCard name="Redis" status={infraStatus.redis.status}
+                desc="Cache en memoria y almacenamiento de sesiones de usuarios" />
+              <InfraStatusCard name="MongoDB" status={infraStatus.mongodb.status}
+                desc="Base de datos principal NoSQL para productos, órdenes y usuarios" />
+              <InfraStatusCard name="RabbitMQ" status={infraStatus.rabbitmq.status}
+                desc="Message broker para notificaciones y eventos asíncronos" />
             </div>
           ) : (
-            <div className="text-center py-6 text-stone-500 dark:text-stone-400">
+            <div className="text-center py-6 text-stone-500 bg-stone-50 rounded-2xl border border-stone-200 border-dashed">
               <p className="text-sm font-medium">No se pudo obtener el estado de la infraestructura</p>
+              <p className="text-xs text-stone-400 mt-1">Verificá que notifications-service esté activo</p>
             </div>
           )}
         </div>
@@ -676,20 +848,36 @@ export const MetricasServicios = () => {
         {/* Service cards */}
         <div className="mb-10">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="text-lg font-black text-stone-900 tracking-tight">Estado Individual</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-lg font-black text-stone-900 tracking-tight">Estado Individual</h2>
+              {!svcsLoading && services.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    {services.filter(s => s.status === "up").length} UP
+                  </span>
+                  {services.filter(s => s.status === "down").length > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                      {services.filter(s => s.status === "down").length} DOWN
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
             {!svcsLoading && (
               <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
-                {filteredServices.length} Microservicios Seleccionados
+                {filteredServices.length} de {SERVICES.length} mostrando
               </span>
             )}
           </div>
           
           {/* Filtros de Servicios */}
-          <div className="mb-6 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-2">
               <p className="text-[11px] font-bold text-stone-400 uppercase tracking-widest">Filtrar por Microservicio</p>
               {selectedServices.size < SERVICES.length && (
-                <button 
+                <button
                   onClick={() => setSelectedServices(new Set(SERVICES.map(s => s.job)))}
                   className="text-[10px] font-bold text-orange-600 uppercase hover:text-orange-700 transition-colors"
                 >
@@ -700,18 +888,22 @@ export const MetricasServicios = () => {
             <div className="flex flex-wrap items-center gap-2">
               {SERVICES.map((svc) => {
                 const isActive = selectedServices.has(svc.job);
+                const RUNTIME_LABELS: Record<string, string> = { jvm: "JVM", python: "Py", node: "Node" };
                 return (
                   <button
                     key={svc.job}
                     onClick={() => toggleService(svc.job)}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
-                      isActive 
-                        ? "bg-white border-stone-300 shadow-sm text-stone-900" 
-                        : "bg-transparent border-transparent text-stone-400 hover:text-stone-600 hover:bg-stone-200/50"
+                      isActive
+                        ? "bg-white border-stone-300 shadow-sm text-stone-900"
+                        : "bg-transparent border-transparent text-stone-400 hover:text-stone-600 hover:bg-stone-100"
                     }`}
                   >
-                    <span className="w-2 h-2 rounded-full shadow-sm" style={{ background: isActive ? jobColor(svc.job) : "#cbd5e1" }} />
+                    <span className="w-2 h-2 rounded-full" style={{ background: isActive ? jobColor(svc.job) : "#cbd5e1" }} />
                     <span className="text-xs font-bold">{svc.name}</span>
+                    <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-stone-100 text-stone-500">
+                      {RUNTIME_LABELS[svc.runtime] ?? svc.runtime}
+                    </span>
                   </button>
                 );
               })}
@@ -731,9 +923,19 @@ export const MetricasServicios = () => {
               </div>}
         </div>
 
-        {/* Charts */}
+        {/* Charts section header */}
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-black text-stone-900 tracking-tight">Métricas de Rendimiento</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-black text-stone-900 tracking-tight">Métricas de Rendimiento</h2>
+            <InfoIcon tip="Gráficos históricos obtenidos de Prometheus via el proxy runtimemetrics.onrender.com. Los datos se actualizan automáticamente cada 60 segundos. Seleccioná el rango de tiempo en el selector superior." />
+          </div>
+          {!promLoading && prom && (
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
+                {prom.httpRpsByJob.length} series activas
+              </span>
+            </div>
+          )}
         </div>
         
         {promLoading ? (
@@ -759,50 +961,65 @@ export const MetricasServicios = () => {
         ) : (
           <div className="grid gap-5 xl:grid-cols-2">
             
-            {/* Tasa de Requests */}
-            <ChartCard title="Tráfico Global (RPS)" subtitle={`Peticiones por segundo y tasa de error (5xx) agregadas`}>
+            <ChartCard title="Tráfico Global (RPS)"
+              subtitle="Peticiones por segundo y tasa de error (5xx) agregadas"
+              tooltip="RPS = Requests Per Second. Muestra el throughput total del sistema. La línea roja indica requests fallidos con código 5xx. Se calcula con rate() de Prometheus sobre el período seleccionado.">
               {prom.httpRps.length > 0
                 ? <EChart option={rpsOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de tráfico" />}
             </ChartCard>
-            
-            <ChartCard title="Latencia P99" subtitle="Evolución de la latencia en el percentil 99 (todos los servicios)">
+
+            <ChartCard title="Latencia P99"
+              subtitle="Evolución de la latencia en el percentil 99 (todos los servicios)"
+              tooltip="El percentil 99 de latencia indica que el 99% de los requests se completan en menos de ese tiempo. Se obtiene de histogram_quantile(0.99) sobre el histograma de duraciones HTTP del user-service.">
               {prom.p99ByTime.length > 0
                 ? <EChart option={p99Option} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de latencia" />}
             </ChartCard>
 
-            <ChartCard title="Tráfico por Microservicio (RPS)" subtitle="Desglose del throughput individual">
+            <ChartCard title="Tráfico por Microservicio (RPS)"
+              subtitle="Desglose del throughput individual"
+              tooltip="Muestra el RPS de cada microservicio por separado usando su color identificador. Permite comparar qué servicio recibe más carga en cada momento. Los servicios JVM, Python y Node.js usan métricas distintas que se normalizan en r/s.">
               {prom.httpRpsByJob.length > 0
                 ? <EChart option={rpsJobOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de tráfico" />}
             </ChartCard>
 
-            <ChartCard title="Tasa de Errores por Servicio (RPS)" subtitle="Peticiones fallidas (5xx) por servicio">
+            <ChartCard title="Tasa de Errores por Servicio (RPS)"
+              subtitle="Peticiones fallidas (5xx) por servicio"
+              tooltip="Rate de errores HTTP 5xx por servicio. Un valor > 0 sostenido indica que el servicio está devolviendo errores a los clientes. Solo disponible para servicios JVM (Spring Boot) que usan http_server_requests_seconds_count con label status.">
               {prom.errorsByJob.length > 0
                 ? <EChart option={errorsJobOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de errores" />}
             </ChartCard>
 
-            <ChartCard title="Uso de Memoria por Servicio" subtitle="Heap (JVM/Node) o RSS (Python) en MB">
+            <ChartCard title="Uso de Memoria por Servicio"
+              subtitle="Heap (JVM/Node) o RSS (Python) en MB"
+              tooltip="Cada runtime expone memoria de forma diferente: JVM → jvm_memory_used_bytes del heap, Node.js → nodejs_heap_size_used_bytes del heap V8, Python → process_resident_memory_bytes (RSS, memoria física total del proceso).">
               {prom.jvmHeapByJob.length > 0
                 ? <EChart option={heapOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de memoria" />}
             </ChartCard>
 
-            <ChartCard title="Uso de CPU" subtitle="Carga de procesamiento individual">
+            <ChartCard title="Uso de CPU"
+              subtitle="Carga de procesamiento individual"
+              tooltip="Porcentaje de CPU consumido por cada servicio. JVM usa process_cpu_usage (0–1 normalizado). Python y Node.js usan rate(process_cpu_seconds_total) que también da fracción de CPU, luego escalada a 0–100%.">
               {prom.cpuByJob.length > 0
                 ? <EChart option={cpuOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de CPU" />}
             </ChartCard>
 
-            <ChartCard title="Concurrencia por Servicio" subtitle="Threads JVM, handles Node.js">
+            <ChartCard title="Concurrencia por Servicio"
+              subtitle="Threads JVM · Handles activos Node.js"
+              tooltip="Mide cuántas unidades de concurrencia tiene cada servicio. JVM → jvm_threads_live_threads (hilos activos del pool). Node.js → nodejs_active_handles_total (sockets, timers y file handles abiertos en el event loop). Python no tiene métrica equivalente disponible.">
               {prom.threadsByJob.length > 0
                 ? <EChart option={threadsOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de hilos" />}
             </ChartCard>
 
-            <ChartCard title="Requests Activos (Node.js)" subtitle="Requests activos en notifications-service (Node.js)">
+            <ChartCard title="Requests Activos (Node.js)"
+              subtitle="Requests activos en notifications-service"
+              tooltip="Métrica nodejs_active_requests_total del notifications-service. Indica cuántos requests HTTP están siendo procesados simultáneamente en el event loop de Node.js en cada momento. Es la medida de concurrencia instantánea del servicio.">
               {prom.activeRequests.length > 0
                 ? <EChart option={activeOption} style={{ height: 260 }} />
                 : <EmptyChart msg="Sin datos de concurrencia" />}
@@ -812,21 +1029,39 @@ export const MetricasServicios = () => {
         )}
         
         {/* Footer info */}
-        <div className="mt-8 flex items-center justify-between px-2 py-4 border-t border-stone-200/60">
-          <div className="flex items-center gap-6">
-            <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Leyenda de Referencia</p>
-            <div className="flex items-center gap-4 flex-wrap">
-              {SERVICES.map(svc => (
-                <div key={svc.key} className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ background: jobColor(svc.job) }} />
-                  <span className="text-[10px] font-bold text-stone-600">{svc.name}</span>
-                </div>
-              ))}
+        <div className="mt-10 px-2 py-5 border-t border-stone-200/60">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-2">
+                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Leyenda de Servicios</p>
+                <InfoIcon tip="Cada servicio tiene un color único consistente en todos los gráficos y tarjetas de esta página." />
+              </div>
+              <div className="flex items-center gap-4 flex-wrap">
+                {SERVICES.map(svc => (
+                  <div key={svc.key} className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ background: jobColor(svc.job) }} />
+                    <span className="text-[10px] font-bold text-stone-600">{svc.name}</span>
+                    <span className="text-[8px] text-stone-400 font-medium">({svc.runtime === "jvm" ? "JVM" : svc.runtime === "python" ? "Python" : "Node.js"})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-emerald-500" />
+                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Saludable</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-amber-500" />
+                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Advertencia</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-red-500" />
+                <span className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Crítico</span>
+              </div>
+              <span className="text-[10px] font-bold text-stone-300 uppercase tracking-widest">Bazaar Analytics</span>
             </div>
           </div>
-          <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">
-            Bazaar Analytics Platform
-          </p>
         </div>
 
       </div>

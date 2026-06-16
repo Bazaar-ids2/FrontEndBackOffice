@@ -125,7 +125,7 @@ function resolveCategoryTitleFromProduct(product: ProductApiDTO): string | null 
 
 async function fetchCategoryTitleById(categoryId: number): Promise<string | null> {
   try {
-    const res = await fetch(`${API_BASE}/category`);
+    const res = await fetch(`${API_BASE}/category`, { headers: authHeaders() });
     if (!res.ok) return null;
 
     const data = (await res.json()) as CategoryApiDTO[] | CategoriesApiResponse;
@@ -165,7 +165,7 @@ export async function getProducts(): Promise<GetProductsResponse> {
   let lastStatus: number | null = null;
 
   for (const url of candidates) {
-    const current = await fetch(url);
+    const current = await fetch(url, { headers: authHeaders() });
     if (current.ok) {
       res = current;
       break;
@@ -226,7 +226,7 @@ export interface ProductDetail extends Product {
 }
 
 export async function getProductById(productId: string): Promise<ProductDetail> {
-  const res = await fetch(`${API_BASE}/products/${productId}`);
+  const res = await fetch(`${API_BASE}/products/${productId}`, { headers: authHeaders() });
   if (!res.ok) throw new Error("Error al obtener producto");
 
   const data = (await res.json()) as ProductApiDTO;

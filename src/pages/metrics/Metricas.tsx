@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { EChart } from "@/components/EChart";
+import { Download } from "lucide-react";
 import {
   fetchOrdersMetrics,
   fetchUsersMetrics,
+  exportMetricsToCsv,
   type OrdersMetrics,
   type UsersMetrics,
 } from "@/services/businessMetricsService";
@@ -379,38 +381,31 @@ export const Metricas = () => {
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
         {/* ── Period selector + export ─────────────────────────── */}
         <div className="flex flex-wrap items-center gap-2 mb-6">
-          <div className="flex items-center gap-1 bg-white rounded-xl border border-stone-200 shadow-sm p-1">
+          <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
             {periodOptions.map(opt => (
               <button
                 key={opt.value}
                 onClick={() => setActivePeriod(opt.value)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   activePeriod === opt.value
-                    ? "bg-orange-700 text-white shadow-sm"
-                    : "text-stone-600 hover:bg-stone-100"
+                    ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md"
+                    : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
                 }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
-
-          <div className="flex flex-col items-end gap-3">
-            <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
-              {periodOptions.map(opt => (
-                <button
-                  key={opt.value}
-                  onClick={() => setActivePeriod(opt.value)}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    activePeriod === opt.value
-                      ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md"
-                      : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+          <div className="ml-auto">
+            <button
+              onClick={() => exportMetricsToCsv(ordersData, usersData, activePeriod)}
+              disabled={loading || (!ordersData && !usersData)}
+              title={(!ordersData && !usersData) ? "Seleccioná un período antes de exportar" : undefined}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-orange-700 text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Exportar CSV
+            </button>
           </div>
         </div>
 
