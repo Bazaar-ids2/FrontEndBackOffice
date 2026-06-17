@@ -525,7 +525,7 @@ export const MetricasServicios = () => {
     setPromLoading(true);
     const now = Math.floor(Date.now() / 1000);
     const start = now - range.seconds;
-    const w = range.step === "30" ? "1m" : range.step === "60" ? "2m" : range.step === "300" ? "5m" : "10m";
+    const w = range.step === "30" ? "4m" : range.step === "60" ? "5m" : range.step === "300" ? "5m" : "10m";
     try {
       // Cross-runtime RPS: JVM uses http_server_requests_seconds_count,
       // Python uses http_requests_total, Node uses http_request_duration_seconds_count
