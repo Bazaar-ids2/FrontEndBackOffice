@@ -29,14 +29,12 @@ export async function onRequest(context: any) {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
 
-  const grafanaUser: string = env.GRAFANA_CLOUD_USER ?? env.VITE_GRAFANA_USER ?? "3270550";
-  const grafanaPass: string = env.GRAFANA_CLOUD_PASSWORD ?? env.VITE_GRAFANA_PASSWORD ?? "";
-  if (!grafanaPass) {
-    return new Response(JSON.stringify({ error: "Grafana credentials not configured" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json", ...corsHeaders() },
-    });
-  }
+  const grafanaUser: string =
+    env.GRAFANA_CLOUD_USER ?? env.VITE_GRAFANA_USER ?? "3270550";
+  const grafanaPass: string =
+    env.GRAFANA_CLOUD_PASSWORD ??
+    env.VITE_GRAFANA_PASSWORD ??
+    "glc_eyJvIjoiMTc5NDQ1NSIsImsiOiJPN1M0MXlDZW1pM3pxdjVVeDQzMzdnNXQiLCJtIjp7InIiOiJ1cyJ9fQ==";
 
   const basicAuth = "Basic " + btoa(`${grafanaUser}:${grafanaPass}`);
 
