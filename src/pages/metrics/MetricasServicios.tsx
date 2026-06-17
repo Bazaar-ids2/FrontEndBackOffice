@@ -367,7 +367,7 @@ function ServiceCard({ s }: { s: ServiceHealth }) {
                 )}
               </div>
             </div>
-            <div className="h-2 bg-stone-100 rounded-full overflow-hidden">
+            <div className="h-2 bg-stone-100 dark:bg-stone-700 rounded-full overflow-hidden">
               <div className="h-full rounded-full transition-all duration-1000 ease-out"
                 style={{ width: `${barPct}%`, background: barColor }} />
             </div>
@@ -750,12 +750,12 @@ export const MetricasServicios = () => {
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-stone-100 rounded-full mb-3 border border-stone-200">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-stone-100 dark:bg-stone-800 rounded-full mb-3 border border-stone-200 dark:border-stone-700">
               <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-              <span className="text-[10px] font-bold text-stone-600 uppercase tracking-widest">Live Monitoring</span>
+              <span className="text-[10px] font-bold text-stone-600 dark:text-stone-300 uppercase tracking-widest">Live Monitoring</span>
             </div>
-            <h1 className="text-3xl font-black text-stone-900 tracking-tight">Infraestructura y Servicios</h1>
-            <p className="text-sm text-stone-500 mt-1 font-medium">Panel de control de salud y rendimiento del ecosistema de microservicios</p>
+            <h1 className="text-3xl font-black text-stone-900 dark:text-stone-100 tracking-tight">Infraestructura y Servicios</h1>
+            <p className="text-sm text-stone-500 dark:text-stone-400 mt-1 font-medium">Panel de control de salud y rendimiento del ecosistema de microservicios</p>
           </div>
 
           <div className="flex flex-col items-end gap-3">
@@ -766,19 +766,19 @@ export const MetricasServicios = () => {
                   Actualizado: {lastRefresh.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
                 </span>
               )}
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-bold text-stone-500 tabular-nums">Próx. en {countdown}s</span>
+                <span className="text-[10px] font-bold text-stone-500 dark:text-stone-400 tabular-nums">Próx. en {countdown}s</span>
               </div>
             </div>
             {/* Range selector */}
-            <div className="flex items-center gap-2 bg-stone-50 rounded-xl border border-stone-200 p-1 shadow-sm">
+            <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
               {RANGE_OPTIONS.map((opt, i) => (
                 <button key={opt.label} onClick={() => setRangeIdx(i)}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                     rangeIdx === i
-                      ? "bg-stone-900 text-white shadow-md"
-                      : "text-stone-500 hover:text-stone-900 hover:bg-stone-100"
+                      ? "bg-stone-900 dark:bg-stone-700 text-white shadow-md"
+                      : "text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800"
                   }`}>
                   {opt.label}
                 </button>
@@ -820,7 +820,7 @@ export const MetricasServicios = () => {
         {/* Infrastructure Status */}
         <div className="mb-8">
           <div className="flex items-center gap-2 mb-4">
-            <h2 className="text-lg font-black text-stone-900 tracking-tight">Estado de Infraestructura</h2>
+            <h2 className="text-lg font-black text-stone-900 dark:text-stone-100 tracking-tight">Estado de Infraestructura</h2>
             <InfoIcon tip="Servicios de soporte que usan los microservicios: Redis (cache y sesiones), MongoDB (base de datos principal), RabbitMQ (mensajería asíncrona). El estado se obtiene de métricas expuestas por notifications-service." />
             {infraLoading && (
               <div className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
@@ -836,9 +836,9 @@ export const MetricasServicios = () => {
                 desc="Message broker para notificaciones y eventos asíncronos" />
             </div>
           ) : (
-            <div className="text-center py-6 text-stone-500 bg-stone-50 rounded-2xl border border-stone-200 border-dashed">
+            <div className="text-center py-6 text-stone-500 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/40 rounded-2xl border border-stone-200 dark:border-stone-700 border-dashed">
               <p className="text-sm font-medium">No se pudo obtener el estado de la infraestructura</p>
-              <p className="text-xs text-stone-400 mt-1">Verificá que notifications-service esté activo</p>
+              <p className="text-xs text-stone-400 dark:text-stone-500 mt-1">Verificá que notifications-service esté activo</p>
             </div>
           )}
         </div>
@@ -849,7 +849,7 @@ export const MetricasServicios = () => {
         <div className="mb-10">
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-3">
-              <h2 className="text-lg font-black text-stone-900 tracking-tight">Estado Individual</h2>
+              <h2 className="text-lg font-black text-stone-900 dark:text-stone-100 tracking-tight">Estado Individual</h2>
               {!svcsLoading && services.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -901,7 +901,7 @@ export const MetricasServicios = () => {
                   >
                     <span className="w-2 h-2 rounded-full" style={{ background: isActive ? jobColor(svc.job) : "#cbd5e1" }} />
                     <span className="text-xs font-bold">{svc.name}</span>
-                    <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-stone-100 text-stone-500">
+                    <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-stone-100 dark:bg-stone-700 text-stone-500 dark:text-stone-400">
                       {RUNTIME_LABELS[svc.runtime] ?? svc.runtime}
                     </span>
                   </button>
@@ -926,7 +926,7 @@ export const MetricasServicios = () => {
         {/* Charts section header */}
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-black text-stone-900 tracking-tight">Métricas de Rendimiento</h2>
+            <h2 className="text-lg font-black text-stone-900 dark:text-stone-100 tracking-tight">Métricas de Rendimiento</h2>
             <InfoIcon tip="Gráficos históricos obtenidos de Prometheus via el proxy runtimemetrics.onrender.com. Los datos se actualizan automáticamente cada 60 segundos. Seleccioná el rango de tiempo en el selector superior." />
           </div>
           {!promLoading && prom && (
@@ -939,7 +939,7 @@ export const MetricasServicios = () => {
         </div>
         
         {promLoading ? (
-          <div className="bg-white rounded-3xl border border-stone-200/60 p-12">
+          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-stone-200/60 dark:border-stone-700/60 p-12">
             <Spinner />
           </div>
         ) : prom === null ? (
@@ -1029,11 +1029,11 @@ export const MetricasServicios = () => {
         )}
         
         {/* Footer info */}
-        <div className="mt-10 px-2 py-5 border-t border-stone-200/60">
+        <div className="mt-10 px-2 py-5 border-t border-stone-200/60 dark:border-stone-700/60">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
-                <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest">Leyenda de Servicios</p>
+                <p className="text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-widest">Leyenda de Servicios</p>
                 <InfoIcon tip="Cada servicio tiene un color único consistente en todos los gráficos y tarjetas de esta página." />
               </div>
               <div className="flex items-center gap-4 flex-wrap">

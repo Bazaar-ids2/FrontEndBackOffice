@@ -315,18 +315,22 @@ export const DetalleProducto = () => {
               <section className="rounded-2xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-gray-900 p-6 md:p-8 lg:p-10">
                 <div className="font-bold text-stone-900 dark:text-stone-100 text-2xl md:text-3xl leading-tight mb-5">Historial de estados</div>
 
-                <div className="flex flex-col gap-4 mb-7">
-                  {product.historialEstados.map((entry, idx) => (
-                    <div key={idx} className="flex flex-col gap-0.5">
-                      <div className={`text-base md:text-lg leading-tight font-semibold ${
-                        entry.orange ? "text-orange-700 dark:text-orange-400" : "text-stone-800 dark:text-stone-200"
-                      }`}>
-                        {entry.label}
+                {product.historialEstados.length > 0 ? (
+                  <div className="flex flex-col gap-4 mb-7">
+                    {product.historialEstados.map((entry, idx) => (
+                      <div key={idx} className="flex flex-col gap-0.5">
+                        <div className={`text-base md:text-lg leading-tight font-semibold ${
+                          entry.orange ? "text-orange-700 dark:text-orange-400" : "text-stone-800 dark:text-stone-200"
+                        }`}>
+                          {entry.label}
+                        </div>
+                        <div className="text-stone-400 dark:text-stone-500 text-sm leading-tight">{entry.fecha}</div>
                       </div>
-                      <div className="text-stone-400 dark:text-stone-500 text-sm leading-tight">{entry.fecha}</div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-stone-400 dark:text-stone-500 italic mb-7">Sin historial registrado.</p>
+                )}
 
                 <button
                   disabled={isToggling}

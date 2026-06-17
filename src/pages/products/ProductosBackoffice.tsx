@@ -1,8 +1,38 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Header } from "@/components/layout/Header";
 import { getProducts, disableProduct, enableProduct } from "@/services/productsService";
 import type { Product } from "@/services/productsService";
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+type ToastType = "success" | "error";
+interface ToastMsg { id: number; message: string; type: ToastType; }
+
+function Toast({ toast, onDismiss }: { toast: ToastMsg; onDismiss: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDismiss, 4000);
+    return () => clearTimeout(t);
+  }, [onDismiss]);
+  const ok = toast.type === "success";
+  return (
+    <div
+      className="fixed bottom-6 left-1/2 z-[100] px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 min-w-[300px] max-w-[420px]"
+      style={{ transform: "translateX(-50%)", background: ok ? "#166534" : "#991b1b", color: "#fff", animation: "slideUpToast 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) both" }}
+    >
+      <span className="flex-shrink-0">
+        {ok ? (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+        ) : (
+          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>
+        )}
+      </span>
+      <span className="text-sm font-medium leading-snug flex-1">{toast.message}</span>
+      <button onClick={onDismiss} className="flex-shrink-0 opacity-70 hover:opacity-100 transition-opacity ml-1">
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+    </div>
+  );
+}
 
 function buildPages(current: number, total: number): (number | "...")[] {
   if (total <= 6) return Array.from({ length: total }, (_, i) => i + 1);
@@ -83,23 +113,25 @@ export const ProductosBackoffice = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [isToggling, setIsToggling] = useState(false);
   const [pendingProduct, setPendingProduct] = useState<Product | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [toast, setToast] = useState<ToastMsg | null>(null);
+  const showToast = useCallback((message: string, type: ToastType) => setToast({ id: Date.now(), message, type }), []);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         setLoading(true);
-        setError("");
+        setLoadError("");
         const res = await getProducts();
         if (!cancelled) { setProducts(res.products); setCurrentPage(1); }
       } catch (err) {
         if (!cancelled) {
           setProducts([]);
-          setError(err instanceof Error ? err.message : "No se pudieron cargar los productos");
+          setLoadError(err instanceof Error ? err.message : "No se pudieron cargar los productos");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -129,15 +161,22 @@ export const ProductosBackoffice = () => {
   const confirmToggle = async () => {
     if (!pendingProduct) return;
     setIsToggling(true);
-    setError("");
+    const action = getAction(pendingProduct.estado);
     try {
-      const nextEstado = getAction(pendingProduct.estado) === "Deshabilitar"
+      const nextEstado = action === "Deshabilitar"
         ? await disableProduct(pendingProduct.id)
         : await enableProduct(pendingProduct.id);
       setProducts(prev => prev.map(p => p.id === pendingProduct.id ? { ...p, estado: nextEstado } : p));
       setPendingProduct(null);
+      showToast(
+        action === "Deshabilitar"
+          ? `"${pendingProduct.nombre}" fue deshabilitado.`
+          : `"${pendingProduct.nombre}" fue habilitado.`,
+        "success"
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo cambiar el estado");
+      setPendingProduct(null);
+      showToast(err instanceof Error ? err.message : "No se pudo cambiar el estado", "error");
     } finally {
       setIsToggling(false);
     }
@@ -181,8 +220,8 @@ export const ProductosBackoffice = () => {
         </div>
 
         {/* ── Error ────────────────────────────────────────────── */}
-        {error && !loading && (
-          <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl p-4 text-red-700 dark:text-red-400 text-sm mb-4">{error}</div>
+        {loadError && !loading && (
+          <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl p-4 text-red-700 dark:text-red-400 text-sm mb-4">{loadError}</div>
         )}
 
         {/* ── Table ────────────────────────────────────────────── */}
@@ -283,6 +322,9 @@ export const ProductosBackoffice = () => {
           </div>
         )}
       </div>
+
+      {/* ── Toast ────────────────────────────────────────────────── */}
+      {toast && <Toast key={toast.id} toast={toast} onDismiss={() => setToast(null)} />}
 
       {/* ── Confirm modal ────────────────────────────────────────── */}
       {pendingProduct && (
