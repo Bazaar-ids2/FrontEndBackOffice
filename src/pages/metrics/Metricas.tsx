@@ -5,9 +5,11 @@ import { Download } from "lucide-react";
 import {
   fetchOrdersMetrics,
   fetchUsersMetrics,
+  fetchCategoryMetrics,
   exportMetricsToCsv,
   type OrdersMetrics,
   type UsersMetrics,
+  type CategoryMetric,
 } from "@/services/businessMetricsService";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -122,6 +124,7 @@ export const Metricas = () => {
   const [activePeriod, setActivePeriod] = useState(30);
   const [ordersData, setOrdersData] = useState<OrdersMetrics | null>(null);
   const [usersData, setUsersData] = useState<UsersMetrics | null>(null);
+  const [categoryData, setCategoryData] = useState<CategoryMetric[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,8 +136,9 @@ export const Metricas = () => {
     Promise.allSettled([
       fetchOrdersMetrics(activePeriod),
       fetchUsersMetrics(activePeriod),
+      fetchCategoryMetrics(activePeriod),
     ])
-      .then(([ordersResult, usersResult]) => {
+      .then(([ordersResult, usersResult, categoryResult]) => {
         if (cancelled) return;
 
         if (ordersResult.status === "fulfilled") {
@@ -149,9 +153,16 @@ export const Metricas = () => {
           setUsersData(null);
         }
 
+        if (categoryResult.status === "fulfilled") {
+          setCategoryData(categoryResult.value);
+        } else {
+          setCategoryData(null);
+        }
+
         const errors: string[] = [];
         if (ordersResult.status === "rejected") errors.push("órdenes");
         if (usersResult.status === "rejected") errors.push("usuarios");
+        if (categoryResult.status === "rejected") errors.push("categorías");
         if (errors.length > 0) {
           setError(`No se pudieron cargar las métricas de: ${errors.join(", ")}`);
         }
@@ -347,6 +358,61 @@ export const Metricas = () => {
     [usersData],
   );
 
+  // ── Chart: sales by category (horizontal bar) ───
+  const categoryBarOption = useMemo(() => {
+    if (!categoryData || categoryData.length === 0) return null;
+    const sorted = [...categoryData].sort((a, b) => b.revenue - a.revenue);
+    return {
+      tooltip: {
+        ...TT,
+        trigger: "axis" as const,
+        axisPointer: { type: "shadow" as const },
+        formatter: (p: { dataIndex: number }[]) => {
+          const cat = sorted[p[0]?.dataIndex ?? 0];
+          if (!cat) return "";
+          return `<div style="font-weight:700;color:#a8a29e;margin-bottom:4px">${cat.category}</div>
+            <span style="font-weight:700">Monto: ${formatCurrency(cat.revenue)}</span><br/>
+            <span style="color:#a8a29e;font-size:11px">${cat.ordersCount} órdenes</span>`;
+        },
+      },
+      grid: { left: 16, right: 64, top: 8, bottom: 8, containLabel: true },
+      xAxis: {
+        type: "value" as const,
+        splitLine: { lineStyle: { color: "#f5f5f4", type: "dashed" as const } },
+        axisLabel: {
+          color: "#a8a29e", fontSize: 10, fontFamily: "Inter, sans-serif",
+          formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+        },
+      },
+      yAxis: {
+        type: "category" as const,
+        data: sorted.map(c => c.category),
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: "#78716c", fontSize: 11, fontFamily: "Inter, sans-serif" },
+      },
+      series: [{
+        type: "bar" as const,
+        data: sorted.map((c, i) => ({
+          value: c.revenue,
+          itemStyle: {
+            color: KPI_ACCENTS[i % KPI_ACCENTS.length],
+            borderRadius: [0, 4, 4, 0],
+          },
+        })),
+        barMaxWidth: 28,
+        label: {
+          show: true,
+          position: "right" as const,
+          formatter: (p: { dataIndex: number }) => `${sorted[p.dataIndex]?.ordersCount ?? 0} órd.`,
+          color: "#a8a29e",
+          fontSize: 10,
+          fontFamily: "Inter, sans-serif",
+        },
+      }],
+    };
+  }, [categoryData]);
+
   const regBarOption = useMemo(() => ({
     tooltip: {
       ...TT,
@@ -379,8 +445,14 @@ export const Metricas = () => {
       <Header showNav />
 
       <div className="flex-1 px-6 py-6 max-w-[1400px] mx-auto w-full dark:bg-gray-950">
+        {/* ── Page title ───────────────────────────────────────── */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-black text-stone-900 dark:text-stone-100 tracking-tight">Métricas del negocio</h1>
+          <p className="text-sm text-stone-500 dark:text-stone-400 mt-1 font-medium">Análisis de órdenes, ingresos, usuarios y categorías</p>
+        </div>
+
         {/* ── Period selector + export ─────────────────────────── */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div className="flex items-center gap-2 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200 dark:border-stone-700 p-1 shadow-sm">
             {periodOptions.map(opt => (
               <button
@@ -396,17 +468,15 @@ export const Metricas = () => {
               </button>
             ))}
           </div>
-          <div className="ml-auto">
-            <button
-              onClick={() => exportMetricsToCsv(ordersData, usersData, activePeriod)}
-              disabled={loading || (!ordersData && !usersData)}
-              title={(!ordersData && !usersData) ? "Seleccioná un período antes de exportar" : undefined}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-orange-700 text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Exportar CSV
-            </button>
-          </div>
+          <button
+            onClick={() => exportMetricsToCsv(ordersData, usersData, categoryData, activePeriod)}
+            disabled={loading || (!ordersData && !usersData)}
+            title={(!ordersData && !usersData) ? "Seleccioná un período antes de exportar" : undefined}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-orange-700 text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar CSV
+          </button>
         </div>
 
         {/* ── Loading / Error ─────────────────────────────────── */}
@@ -500,6 +570,18 @@ export const Metricas = () => {
                 </ChartCard>
               </div>
             )}
+
+            {/* ── Row 4: Ventas por categoría (full width) ───────── */}
+            {categoryData && (
+              <div className="mb-4">
+                <ChartCard title="Ventas por categoría" subtitle={`Últimos ${activePeriod} días — ordenado por monto`}>
+                  {categoryData.length > 0 && categoryBarOption
+                    ? <EChart option={categoryBarOption} style={{ height: Math.max(160, categoryData.length * 44) }} />
+                    : <EmptyChart msg="Sin ventas por categoría en este período" />}
+                </ChartCard>
+              </div>
+            )}
+
           </>
         )}
 
