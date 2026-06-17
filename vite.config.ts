@@ -4,8 +4,7 @@ import path from "path";
 
 /**
  * Dev proxy strategy:
- *   /prom-proxy/* → https://runtimemetrics.onrender.com/*
- *   (Backend proxy al Prometheus con Grafana Cloud integration)
+ *   /prom-proxy/* → Grafana Cloud Prometheus (same as CF Pages Function in production)
  */
 
 export default defineConfig({
@@ -24,12 +23,14 @@ export default defineConfig({
     middlewareMode: false,
     proxy: {
       "^/prom-proxy": {
-        target: "https://runtimemetrics.onrender.com",
+        target: "https://prometheus-prod-67-prod-us-west-0.grafana.net",
         changeOrigin: true,
         secure: true,
-        rewrite: (p) => p.replace(/^\/prom-proxy/, ""),
+        rewrite: (p) => p.replace(/^\/prom-proxy/, "/api/prom"),
         headers: {
-          "User-Agent": "Bazaar-Frontend/1.0",
+          "Authorization": "Basic " + Buffer.from(
+            `${process.env.VITE_GRAFANA_USER ?? "3270550"}:${process.env.VITE_GRAFANA_PASSWORD ?? "glc_eyJvIjoiMTc5NDQ0NSIsIm4iOiJiYXphYXItcHJvbWV0aGV1cy1yZWFkZXItcmVhZC10b2tlbiIsImsiOiJPN1M0MXlDZW1pM3pxdjVVeDQzMzdnNXQiLCJtIjp7InIiOiJ1cyJ9fQ=="}`
+          ).toString("base64"),
         },
         configure: (proxy) => {
           proxy.on("proxyRes", (proxyRes, req) => {

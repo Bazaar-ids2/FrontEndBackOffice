@@ -1,13 +1,15 @@
 /**
- * Cloudflare Pages Function — Prometheus proxy
+ * Cloudflare Pages Function — Grafana Cloud Prometheus proxy
  *
- * Mirrors the Vite dev proxy behaviour exactly:
- *   /prom-proxy/* → https://runtimemetrics.onrender.com/*
+ * Route:  /prom-proxy/api/v1/*
+ * Target: https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/*
  *
- * No auth required — runtimemetrics.onrender.com is a public endpoint.
+ * Credentials override order: CF Pages Secret > CF Pages Env Var > hardcoded fallback
  */
 
-const PROM_HOST = "https://runtimemetrics.onrender.com";
+const GRAFANA_HOST = "https://prometheus-prod-67-prod-us-west-0.grafana.net";
+const FALLBACK_USER = "3270550";
+const FALLBACK_PASS = "glc_eyJvIjoiMTc5NDQ0NSIsIm4iOiJiYXphYXItcHJvbWV0aGV1cy1yZWFkZXItcmVhZC10b2tlbiIsImsiOiJPN1M0MXlDZW1pM3pxdjVVeDQzMzdnNXQiLCJtIjp7InIiOiJ1cyJ9fQ==";
 
 function corsHeaders() {
   return {
@@ -18,21 +20,28 @@ function corsHeaders() {
 }
 
 export async function onRequest(context: any) {
-  const { request } = context;
+  const { request, env } = context;
   const method = request.method.toUpperCase();
 
   if (method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
 
+  const grafanaUser: string = env.GRAFANA_CLOUD_USER ?? env.VITE_GRAFANA_USER ?? FALLBACK_USER;
+  const grafanaPass: string = env.GRAFANA_CLOUD_PASSWORD ?? env.VITE_GRAFANA_PASSWORD ?? FALLBACK_PASS;
+  const basicAuth = "Basic " + btoa(`${grafanaUser}:${grafanaPass}`);
+
   try {
     const urlObj = new URL(request.url);
     const withoutPrefix = urlObj.pathname.replace(/^\/prom-proxy/, "");
-    const targetUrl = PROM_HOST + withoutPrefix + urlObj.search;
+    const targetUrl = GRAFANA_HOST + "/api/prom" + withoutPrefix + urlObj.search;
 
     const upstream = await fetch(targetUrl, {
       method,
-      headers: { Accept: "application/json" },
+      headers: {
+        Authorization: basicAuth,
+        Accept: "application/json",
+      },
     });
 
     const respHeaders = new Headers(corsHeaders());
