@@ -10,7 +10,7 @@ function isLocalHostRuntime(): boolean {
 
 const API_BASE = isLocalHostRuntime()
   ? "/api"
-  : import.meta.env.VITE_API_BASE_URL ?? GATEWAY_PRODUCTS_BASE;
+  : (import.meta.env.VITE_API_BASE_URL ?? "/api");
 
 function authHeaders(): Record<string, string> {
   const token = getToken();
@@ -157,31 +157,33 @@ async function resolveCategoryTitle(product: ProductApiDTO): Promise<string> {
 export async function getProducts(): Promise<GetProductsResponse> {
   const candidates = [`${API_BASE}/products`];
 
-  if (!import.meta.env.DEV && API_BASE !== GATEWAY_PRODUCTS_BASE) {
-    candidates.push(`${GATEWAY_PRODUCTS_BASE}/products`);
-  }
-
   let res: Response | null = null;
   let lastStatus: number | null = null;
 
   for (const url of candidates) {
-    const current = await fetch(url, { headers: authHeaders() });
-    if (current.ok) {
-      res = current;
-      break;
-    }
+    try {
+      const current = await fetch(url, { headers: authHeaders() });
+      if (current.ok) {
+        res = current;
+        break;
+      }
 
-    lastStatus = current.status;
+      lastStatus = current.status;
 
-    // 4xx distintos de 401/403 no mejoran con fallback de URL.
-    if (current.status >= 400 && current.status < 500 && current.status !== 401 && current.status !== 403) {
-      res = current;
-      break;
+      if (current.status >= 400 && current.status < 500 && current.status !== 401 && current.status !== 403) {
+        res = current;
+        break;
+      }
+    } catch {
+      // network error — try next candidate if any
     }
   }
 
   if (!res || !res.ok) {
-    throw new Error(`Error al obtener productos (${lastStatus ?? "sin respuesta"})`);
+    const msg = lastStatus
+      ? `Error al obtener productos (${lastStatus})`
+      : "No se pudo conectar con el servidor. Verificá tu conexión o intentá de nuevo.";
+    throw new Error(msg);
   }
 
   const data = (await res.json()) as ProductApiDTO[] | PagedProductsApiResponse;

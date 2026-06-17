@@ -120,6 +120,8 @@ export const ProductosBackoffice = () => {
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const showToast = useCallback((message: string, type: ToastType) => setToast({ id: Date.now(), message, type }), []);
 
+  const [retryCount, setRetryCount] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -139,7 +141,7 @@ export const ProductosBackoffice = () => {
     }
     void load();
     return () => { cancelled = true; };
-  }, []);
+  }, [retryCount]);
 
   const filtered = useMemo(() => {
     const t = searchTerm.trim().toLowerCase();
@@ -221,7 +223,15 @@ export const ProductosBackoffice = () => {
 
         {/* ── Error ────────────────────────────────────────────── */}
         {loadError && !loading && (
-          <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl p-4 text-red-700 dark:text-red-400 text-sm mb-4">{loadError}</div>
+          <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl p-4 text-red-700 dark:text-red-400 text-sm mb-4 flex items-center justify-between gap-4">
+            <span>{loadError}</span>
+            <button
+              onClick={() => setRetryCount(c => c + 1)}
+              className="flex-shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-700 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+            >
+              Reintentar
+            </button>
+          </div>
         )}
 
         {/* ── Table ────────────────────────────────────────────── */}

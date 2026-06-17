@@ -21,7 +21,7 @@
  *           service_health_status (redis/mongodb/rabbitmq)
  */
 
-const PROM_BASE = "https://runtimemetrics.onrender.com";
+const PROM_BASE = "/prom-proxy";
 
 // ─── Service catalogue ────────────────────────────────────────────────────────
 export type ServiceRuntime = "jvm" | "python" | "node";

@@ -159,12 +159,11 @@ export const Metricas = () => {
           setCategoryData(null);
         }
 
-        const errors: string[] = [];
-        if (ordersResult.status === "rejected") errors.push("órdenes");
-        if (usersResult.status === "rejected") errors.push("usuarios");
-        if (categoryResult.status === "rejected") errors.push("categorías");
-        if (errors.length > 0) {
-          setError(`No se pudieron cargar las métricas de: ${errors.join(", ")}`);
+        const criticalErrors: string[] = [];
+        if (ordersResult.status === "rejected") criticalErrors.push("órdenes");
+        if (usersResult.status === "rejected") criticalErrors.push("usuarios");
+        if (criticalErrors.length > 0) {
+          setError(`No se pudieron cargar las métricas de: ${criticalErrors.join(", ")}`);
         }
       })
       .finally(() => {
