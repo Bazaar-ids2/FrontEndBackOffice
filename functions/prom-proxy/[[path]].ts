@@ -1,17 +1,13 @@
 /**
- * Cloudflare Pages Function — Grafana Cloud Prometheus proxy
+ * Cloudflare Pages Function — Prometheus proxy
  *
- * Route:  /prom-proxy/api/v1/*
- * Target: https://prometheus-prod-67-prod-us-west-0.grafana.net/api/prom/api/v1/*
+ * Mirrors the Vite dev proxy behaviour exactly:
+ *   /prom-proxy/* → https://runtimemetrics.onrender.com/*
  *
- * Path mapping:
- *   /prom-proxy/api/v1/query  →  strip /prom-proxy  →  /api/v1/query
- *   then prepend /api/prom  →  /api/prom/api/v1/query  on grafana host
- *
- * Credentials: set GRAFANA_CLOUD_PASSWORD as a Cloudflare Pages Secret.
+ * No auth required — runtimemetrics.onrender.com is a public endpoint.
  */
 
-const GRAFANA_HOST = "https://prometheus-prod-67-prod-us-west-0.grafana.net";
+const PROM_HOST = "https://runtimemetrics.onrender.com";
 
 function corsHeaders() {
   return {
@@ -22,38 +18,21 @@ function corsHeaders() {
 }
 
 export async function onRequest(context: any) {
-  const { request, env } = context;
+  const { request } = context;
   const method = request.method.toUpperCase();
 
   if (method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders() });
   }
 
-  const grafanaUser: string =
-    env.GRAFANA_CLOUD_USER ?? env.VITE_GRAFANA_USER ?? "3270550";
-  const grafanaPass: string =
-    env.GRAFANA_CLOUD_PASSWORD ??
-    env.VITE_GRAFANA_PASSWORD ??
-    "glc_eyJvIjoiMTc5NDQ1NSIsImsiOiJPN1M0MXlDZW1pM3pxdjVVeDQzMzdnNXQiLCJtIjp7InIiOiJ1cyJ9fQ==";
-
-  const basicAuth = "Basic " + btoa(`${grafanaUser}:${grafanaPass}`);
-
   try {
     const urlObj = new URL(request.url);
-
-    // Strip /prom-proxy, keep /api/v1/query → prepend /api/prom
-    // Result: https://grafana.net/api/prom/api/v1/query?...
     const withoutPrefix = urlObj.pathname.replace(/^\/prom-proxy/, "");
-    const targetUrl = GRAFANA_HOST + "/api/prom" + withoutPrefix + urlObj.search;
-
-    console.log(`[Prometheus Proxy] ${method} ${targetUrl}`);
+    const targetUrl = PROM_HOST + withoutPrefix + urlObj.search;
 
     const upstream = await fetch(targetUrl, {
       method,
-      headers: {
-        Authorization: basicAuth,
-        Accept: "application/json",
-      },
+      headers: { Accept: "application/json" },
     });
 
     const respHeaders = new Headers(corsHeaders());
@@ -66,7 +45,6 @@ export async function onRequest(context: any) {
       headers: respHeaders,
     });
   } catch (err: any) {
-    console.error("[Prometheus Proxy] ERROR:", err?.message);
     return new Response(
       JSON.stringify({ error: "Proxy error", message: err?.message ?? "Unknown error" }),
       {
