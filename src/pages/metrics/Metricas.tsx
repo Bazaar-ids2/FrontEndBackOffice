@@ -57,6 +57,28 @@ function formatDate(iso: string): string {
   return `${d.getDate()}/${d.getMonth() + 1}`;
 }
 
+function fillDailyGaps<T extends { date: string }>(
+  data: T[],
+  days: number,
+  defaultValue: Omit<T, "date">,
+): T[] {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(start.getDate() - days);
+
+  const byDate = new Map(data.map(d => [d.date, d]));
+  const filled: T[] = [];
+  const cur = new Date(start);
+
+  while (cur <= end) {
+    const iso = cur.toISOString().slice(0, 10);
+    filled.push(byDate.get(iso) ?? { date: iso, ...defaultValue } as T);
+    cur.setDate(cur.getDate() + 1);
+  }
+  return filled;
+}
+
 // ─── Shared chart config (matches MetricasServicios) ─────────────────────────
 const GRID = { left: 16, right: 16, top: 24, bottom: 24, containLabel: true };
 const TT = {
@@ -222,13 +244,17 @@ export const Metricas = () => {
   }, [ordersData, usersData, avgTicket, cancellationRate]);
 
   // ── Chart: daily orders ───
+  const filledDailyOrders = useMemo(
+    () => ordersData ? fillDailyGaps(ordersData.dailyOrders, activePeriod, { count: 0 }) : [],
+    [ordersData, activePeriod],
+  );
   const dailyOrdersDates = useMemo(
-    () => ordersData?.dailyOrders.map(d => formatDate(d.date)) ?? [],
-    [ordersData],
+    () => filledDailyOrders.map(d => formatDate(d.date)),
+    [filledDailyOrders],
   );
   const dailyOrdersValues = useMemo(
-    () => ordersData?.dailyOrders.map(d => d.count) ?? [],
-    [ordersData],
+    () => filledDailyOrders.map(d => d.count),
+    [filledDailyOrders],
   );
 
   const makeXAxis = (data: string[]) => ({
@@ -304,13 +330,17 @@ export const Metricas = () => {
   }), [orderStatusItems]);
 
   // ── Chart: revenue line ───
+  const filledDailyRevenue = useMemo(
+    () => ordersData ? fillDailyGaps(ordersData.dailyRevenue, activePeriod, { amount: 0 }) : [],
+    [ordersData, activePeriod],
+  );
   const dailyRevenueDates = useMemo(
-    () => ordersData?.dailyRevenue.map(d => formatDate(d.date)) ?? [],
-    [ordersData],
+    () => filledDailyRevenue.map(d => formatDate(d.date)),
+    [filledDailyRevenue],
   );
   const dailyRevenueValues = useMemo(
-    () => ordersData?.dailyRevenue.map(d => d.amount) ?? [],
-    [ordersData],
+    () => filledDailyRevenue.map(d => d.amount),
+    [filledDailyRevenue],
   );
 
   const lineOption = useMemo(() => ({
@@ -331,7 +361,7 @@ export const Metricas = () => {
       ...yAxisBase,
       axisLabel: {
         ...yAxisBase.axisLabel,
-        formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+        formatter: (v: number) => v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`,
       },
     },
     series: [{
@@ -380,7 +410,7 @@ export const Metricas = () => {
         splitLine: { lineStyle: { color: "#f5f5f4", type: "dashed" as const } },
         axisLabel: {
           color: "#a8a29e", fontSize: 10, fontFamily: "Inter, sans-serif",
-          formatter: (v: number) => `$${(v / 1000).toFixed(0)}k`,
+          formatter: (v: number) => v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`,
         },
       },
       yAxis: {
